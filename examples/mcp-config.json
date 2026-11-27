@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "session-archaeologist": {
+      "command": "D:\\reverse\\Session-Archaeologist\\bin\\sa.exe",
+      "args": ["mcp"]
+    }
+  }
+}
