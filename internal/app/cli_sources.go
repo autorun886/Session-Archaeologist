@@ -12,6 +12,7 @@ import (
 )
 
 type SourceSettings struct {
+	ProviderHomes                                 map[string]string
 	CodexHome, ClaudeHome                         string
 	CursorHome, CopilotHome, GeminiHome, GrokHome string
 	SourceFiles, Manifests                        []string
@@ -39,11 +40,15 @@ func envRoot(key, fallback string) string {
 	return fallback
 }
 func (o options) roots() history.Roots {
-	return history.Roots{DB: o.DB, Codex: o.CodexHome, Claude: o.ClaudeHome, Cursor: o.CursorHome, Copilot: o.CopilotHome, Gemini: o.GeminiHome, Grok: o.GrokHome, Files: o.SourceMap}
+	additional := history.AdditionalRoots()
+	for p, v := range o.ProviderHomes {
+		additional[p] = v
+	}
+	return history.Roots{Additional: additional, DB: o.DB, Codex: o.CodexHome, Claude: o.ClaudeHome, Cursor: o.CursorHome, Copilot: o.CopilotHome, Gemini: o.GeminiHome, Grok: o.GrokHome, Files: o.SourceMap}
 }
 func isResumeExecutable(s string) bool {
 	switch strings.TrimSuffix(s, ".exe") {
-	case "opencode", "codex", "claude", "gemini", "copilot", "grok", "cursor-agent", "agent", "cursor":
+	case "opencode", "codex", "claude", "gemini", "copilot", "grok", "cursor-agent", "agent", "cursor", "kimi", "mcode", "codebuddy", "pi", "omp", "agy":
 		return true
 	}
 	return false
@@ -53,8 +58,16 @@ func isResumeText(s string) bool {
 	return len(f) > 1 && isResumeExecutable(f[0])
 }
 func selectionCommand(fields []string) (string, bool) {
+	if len(fields) == 2 && strings.TrimSuffix(fields[0], ".exe") == "agy" {
+		id, ok := strings.CutPrefix(fields[1], "--conversation=")
+		return "agy:" + id, ok && id != ""
+	}
 	if len(fields) != 3 {
 		return "", false
+	}
+	p := strings.TrimSuffix(fields[0], ".exe")
+	if (p == "kimi" || p == "mcode" || p == "pi") && fields[1] == "--session" || (p == "codebuddy" || p == "omp") && fields[1] == "--resume" {
+		return p + ":" + fields[2], true
 	}
 	switch fields[0] {
 	case "gemini", "gemini.exe", "copilot", "copilot.exe", "grok", "grok.exe", "cursor-agent", "cursor-agent.exe", "agent", "agent.exe", "cursor", "cursor.exe":
@@ -79,6 +92,24 @@ func selectionCommand(fields []string) (string, bool) {
 		}
 	}
 	return "", false
+}
+func (o *options) addResumeSelector(selector string) error {
+	p, path, ok := strings.Cut(selector, ":")
+	if ok && (p == "pi" || p == "omp") && strings.HasSuffix(path, ".jsonl") {
+		ref, e := history.DetectNativeSource(path, p)
+		if e != nil {
+			return e
+		}
+		id := history.Qualified(p, ref.ID)
+		if o.SourceMap == nil {
+			o.SourceMap = map[string]string{}
+		}
+		o.SourceMap[id] = ref.File
+		o.Sessions = append(o.Sessions, id)
+		return nil
+	}
+	o.Sessions = append(o.Sessions, selector)
+	return nil
 }
 func resolveInput(o *options) ([]history.SessionRef, error) {
 	if o.SourceMap == nil {
@@ -129,7 +160,13 @@ func resolveInput(o *options) ([]history.SessionRef, error) {
 		}
 	}
 	for _, path := range o.SourceFiles {
-		ref, e := history.DetectSource(path)
+		var ref history.SessionRef
+		var e error
+		if p, file, ok := strings.Cut(path, "="); ok && history.IsProvider(p) {
+			ref, e = history.DetectNativeSource(file, p)
+		} else {
+			ref, e = history.DetectSource(path)
+		}
 		if e != nil {
 			return nil, e
 		}
@@ -242,6 +279,12 @@ func importSessions(ctx context.Context, o options, refs []history.SessionRef) (
 		if ref.Provider == "opencode" {
 			oc = append(oc, ref.ID)
 		} else {
+			if history.IsAdditional(ref.Provider) {
+				if e := history.ValidateNative(ctx, ref); e != nil {
+					return history.Manifest{}, e
+				}
+				continue
+			}
 			if ref.Provider == "cursor" && strings.Contains(strings.ToLower(ref.File), ".vscdb") {
 				if _, e := history.CursorSessionMetadata(ctx, ref); e != nil {
 					return history.Manifest{}, e

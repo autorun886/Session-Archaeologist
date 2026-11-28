@@ -38,6 +38,8 @@ func (n *nativeReader) decode(b *logBuilder, raw json.RawMessage, src Source) er
 		return e
 	}
 	switch n.ref.Provider {
+	case "pi", "omp", "openclaw", "hermes", "dsh", "kimi", "codebuddy", "workbuddy", "mcode", "zcode", "agy":
+		return n.decodeAdditional(b, obj, raw, src)
 	case "copilot":
 		return n.decodeCopilot(b, obj, raw, src)
 	case "gemini":

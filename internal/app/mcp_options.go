@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"session-archaeologist/internal/history"
 	"sort"
 	"strconv"
 	"strings"
@@ -10,7 +11,7 @@ import (
 
 var mcpBoolFields = strings.Fields("all regex case_sensitive call_ids full_input failed")
 var mcpIntFields = strings.Fields("offset limit start length before after budget item_start matches match_offset response_start recent")
-var mcpArrayFields = strings.Fields("sessions source manifest source_map")
+var mcpArrayFields = strings.Fields("sessions source manifest source_map provider_home")
 var mcpStringFields = strings.Fields("db codex_home claude_home cursor_home copilot_home gemini_home grok_home reply user call message query tool type path status in view at expect_hash response_hash item_hash provider project")
 
 func containsField(fields []string, key string) bool {
@@ -71,14 +72,15 @@ func mcpInputSchema(command string) map[string]any {
 	properties["source_map"].(map[string]any)["description"] = "Explicit native source overrides: provider:UUID=absolute-path. Returned continuations preserve resolved files."
 	properties["budget"].(map[string]any)["description"] = "JSON character budget, default 16000; 0 unlimited; positive values at least 2048."
 	properties["limit"].(map[string]any)["description"] = "Page size, default 50; 0 all within budget."
-	properties["provider"].(map[string]any)["enum"] = []string{"opencode", "codex", "claude", "cursor", "copilot", "gemini", "grok"}
+	properties["provider"].(map[string]any)["enum"] = history.Providers()
+	properties["provider_home"].(map[string]any)["description"] = "Native home overrides, e.g. [\"pi=D:/data/pi/agent\",\"kimi=D:/data/kimi\"]."
 	properties["provider"].(map[string]any)["description"] = "Discover only this provider; omitted searches all configured roots."
 	properties["project"].(map[string]any)["description"] = "Exact project directory or its descendants; omitted includes all projects."
 	properties["recent"].(map[string]any)["description"] = "Keep N newest discovered sessions before pagination; omitted retains all matches."
 	properties["recent"].(map[string]any)["minimum"] = 1
 	properties["view"].(map[string]any)["enum"] = []string{"raw", "input", "output", "search", "input-text"}
 	properties["in"].(map[string]any)["enum"] = []string{"all", "input", "output"}
-	allowed := " db codex_home claude_home cursor_home copilot_home gemini_home grok_home sessions source manifest source_map offset limit budget response_start response_hash "
+	allowed := " db codex_home claude_home cursor_home copilot_home gemini_home grok_home provider_home sessions source manifest source_map offset limit budget response_start response_hash "
 	switch command {
 	case "discover", "sessions":
 		allowed += " provider project query recent "

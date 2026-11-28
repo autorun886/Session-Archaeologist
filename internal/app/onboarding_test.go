@@ -11,6 +11,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/tailscale/hujson"
+	"gopkg.in/yaml.v3"
+	"session-archaeologist/internal/history"
 )
 
 func invokeJSON(t *testing.T, args ...string) map[string]any {
@@ -36,13 +38,22 @@ func TestVersionIndependentOfSchema(t *testing.T) {
 }
 
 func TestMCPConfigLifecycle(t *testing.T) {
-	for _, client := range []string{"codex", "claude", "opencode", "cursor", "copilot", "gemini", "grok"} {
+	for _, client := range history.Providers() {
+		if client == "openclaw" {
+			continue
+		}
 		t.Run(client, func(t *testing.T) {
 			dir := t.TempDir()
 			config := filepath.Join(dir, "config")
 			original := []byte("// keep my comment\n{\"theme\":\"dark\", \"other\": {\"enabled\": true},}\n")
 			if client == "codex" || client == "grok" {
 				original = []byte("# keep my comment\nmodel = \"custom\"\n\n[mcp_servers.other]\ncommand = \"other-tool\"\n")
+			}
+			if client == "hermes" {
+				original = []byte("# keep my comment\nmodel: custom\nmcp_servers:\n  other:\n    command: other-tool\n")
+			}
+			if client == "dsh" {
+				original = []byte("# keep my comment\n- insert:\n    - id: other\n      name: '@deepseek-ai/dsh-mcp-client'\n      config:\n        serverName: other\n        command: other-tool\n")
 			}
 			if e := os.WriteFile(config, original, 0600); e != nil {
 				t.Fatal(e)
@@ -97,6 +108,14 @@ func TestMCPConfigLifecycle(t *testing.T) {
 				}
 				if _, ok := v["mcp_servers"].(map[string]any)["other"]; !ok {
 					t.Fatal("lost other server")
+				}
+			} else if client == "hermes" || client == "dsh" {
+				var doc yaml.Node
+				if e := yaml.Unmarshal(after, &doc); e != nil {
+					t.Fatal(e)
+				}
+				if !bytes.Contains(after, []byte("other-tool")) {
+					t.Fatal("lost other MCP server")
 				}
 			} else {
 				v, e := hujson.Parse(after)

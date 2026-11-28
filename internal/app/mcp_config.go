@@ -15,19 +15,23 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 	"github.com/tailscale/hujson"
+	"session-archaeologist/internal/history"
 )
 
 const serverName = "session-archaeologist"
 
 func configTarget(o options) (string, error) {
-	if o.Client != "codex" && o.Client != "claude" && o.Client != "opencode" && o.Client != "cursor" && o.Client != "copilot" && o.Client != "gemini" && o.Client != "grok" {
-		return "", fmt.Errorf("--client must be codex, claude, opencode, cursor, copilot, gemini or grok")
+	if !history.IsProvider(o.Client) || o.Client == "openclaw" {
+		return "", fmt.Errorf("unsupported MCP client %q; OpenClaw has no native MCP configuration in the reference integration", o.Client)
 	}
 	if o.Scope != "user" && o.Scope != "project" {
 		return "", fmt.Errorf("--scope must be user or project")
 	}
 	if o.ConfigPath != "" {
 		return filepath.Abs(o.ConfigPath)
+	}
+	if history.IsAdditional(o.Client) {
+		return additionalConfigTarget(o)
 	}
 	project := o.Project
 	if project == "" {
@@ -94,7 +98,7 @@ func configTarget(o options) (string, error) {
 	}
 }
 
-func configureMCP(ctx context.Context, o options, w io.Writer) error {
+func configureOneMCP(ctx context.Context, o options, w io.Writer) error {
 	if o.MCPCommand != "install" && o.MCPCommand != "uninstall" {
 		return fmt.Errorf("mcp expects install or uninstall, or no subcommand to serve stdio")
 	}
@@ -123,10 +127,12 @@ func configureMCP(ctx context.Context, o options, w io.Writer) error {
 	}
 	// Register the actual native executable, including npm's bundled binary. No
 	// shell, npm shim, or client PATH dependency is needed when the server starts.
-	server := map[string]any{"command": exe, "args": []string{"mcp"}}
+	server := map[string]any{"command": exe, "args": mcpLaunchArgs(o)}
 	var after []byte
 	var changed bool
-	if o.Client == "codex" || o.Client == "grok" {
+	if o.Client == "hermes" || o.Client == "dsh" {
+		after, changed, e = editYAMLConfig(before, o, server)
+	} else if o.Client == "codex" || o.Client == "grok" {
 		after, changed, e = editCodexConfig(before, server, o.MCPCommand == "uninstall")
 	} else {
 		after, changed, e = editJSONConfig(before, o, server)
@@ -151,6 +157,15 @@ func configureMCP(ctx context.Context, o options, w io.Writer) error {
 }
 
 func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bool, error) {
+	if o.Client == "agy" {
+		server = map[string]any{"command": server["command"], "args": server["args"], "disabled": false}
+	}
+	if o.Client == "pi" || o.Client == "omp" || o.Client == "kimi" || o.Client == "mcode" || o.Client == "zcode" {
+		server = map[string]any{"command": server["command"], "args": server["args"], "enabled": true}
+	}
+	if o.Client == "codebuddy" || o.Client == "workbuddy" {
+		server = map[string]any{"command": server["command"], "args": server["args"], "type": "stdio", "disabled": false}
+	}
 	if o.Client == "copilot" {
 		server = map[string]any{"type": "local", "command": server["command"], "args": server["args"], "tools": []string{"*"}}
 	}
@@ -192,7 +207,12 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 		if format == "v2" {
 			parent += "/servers"
 		}
-		server = map[string]any{"type": "local", "command": []string{server["command"].(string), "mcp"}}
+		launchArgs, ok := server["args"].([]string)
+		if !ok {
+			launchArgs = []string{"mcp"}
+		}
+		command := append([]string{server["command"].(string)}, launchArgs...)
+		server = map[string]any{"type": "local", "command": command}
 		if format == "v1" {
 			server["enabled"] = true
 		}
@@ -202,6 +222,7 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 	if o.MCPCommand == "uninstall" && current == nil {
 		return before, false, nil
 	}
+	listsChanged := false
 	patch := func(op, path string, value any) error {
 		p := map[string]any{"op": op, "path": path}
 		if op != "remove" {
@@ -212,6 +233,30 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 			return e
 		}
 		return v.Patch(b)
+	}
+	if o.Client == "omp" {
+		for _, key := range []string{"disabledServers", "enabledServers"} {
+			if node := v.Find("/" + key); node != nil {
+				copy := node.Clone()
+				copy.Standardize()
+				var list []string
+				if e := json.Unmarshal(copy.Pack(), &list); e != nil {
+					return nil, false, fmt.Errorf("%s must be an array of names", key)
+				}
+				updated := []string{}
+				for _, name := range list {
+					if name != serverName {
+						updated = append(updated, name)
+					}
+				}
+				if len(updated) != len(list) {
+					if e := patch("replace", "/"+key, updated); e != nil {
+						return nil, false, e
+					}
+					listsChanged = true
+				}
+			}
+		}
 	}
 	if o.MCPCommand == "uninstall" {
 		if e = patch("remove", ptr, nil); e != nil {
@@ -244,6 +289,19 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 			}
 			merged[k] = val
 		}
+		if history.IsAdditional(o.Client) {
+			for _, k := range []string{"url", "headers", "transport"} {
+				delete(merged, k)
+			}
+			if o.Client == "kimi" {
+				delete(merged, "type")
+			}
+			if o.Client == "agy" {
+				delete(merged, "enabled")
+				delete(merged, "type")
+				delete(merged, "serverUrl")
+			}
+		}
 		if current != nil {
 			copy := current.Clone()
 			copy.Standardize()
@@ -252,7 +310,7 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 			encoded, _ := json.Marshal(merged)
 			var updated any
 			json.Unmarshal(encoded, &updated)
-			if reflect.DeepEqual(old, updated) {
+			if !listsChanged && reflect.DeepEqual(old, updated) {
 				return before, false, nil
 			}
 		}

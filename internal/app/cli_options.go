@@ -10,7 +10,7 @@ import (
 	"session-archaeologist/internal/history"
 )
 
-const help = `Session Archaeologist — Local coding agent history CLI (7 providers)
+const help = `Session Archaeologist — Local coding agent history CLI (18 providers)
 
 Usage:
   sa --version
@@ -41,7 +41,7 @@ Commands:
 
 Options (accepted before or after the command):
   -v, --version         Print binary version, schema version and build information
-  --provider NAME       opencode/codex/claude/cursor/copilot/gemini/grok
+  --provider NAME       See docs/PROVIDERS.md for all 18 providers
   --project PATH        Discovery project filter, or MCP project directory
   --recent N            Keep N most recently modified discovered sessions
   --client NAME         MCP target: any supported provider (Copilot: user scope)
@@ -58,7 +58,8 @@ Options (accepted before or after the command):
   --copilot-home PATH   Copilot CLI root (default COPILOT_HOME or ~/.copilot)
   --gemini-home PATH    Gemini CLI root (default GEMINI_CLI_HOME/.gemini or ~/.gemini)
   --grok-home PATH      Grok Build root (default GROK_HOME or ~/.grok)
-  --source PATH         Add a Codex/Claude JSONL file (repeatable)
+  --provider-home P=PATH Native home override for any provider (repeatable)
+  --source PATH         Add a recognized original history file (repeatable)
   --manifest PATH       Add a saved session manifest (repeatable)
   --source-map ID=PATH  Override a selected JSONL source without adding sessions
   --out PATH            Write a complete session manifest (import only)
@@ -158,10 +159,21 @@ func parse(args []string) (options, error) {
 			if !ok {
 				return o, fmt.Errorf("expected a resume command, got %q", a)
 			}
-			o.Sessions = append(o.Sessions, id)
+			if e := o.addResumeSelector(id); e != nil {
+				return o, e
+			}
 			continue
 		}
 		if isResumeExecutable(a) {
+			if strings.TrimSuffix(a, ".exe") == "agy" && i+1 < len(args) && strings.HasPrefix(args[i+1], "--conversation=") {
+				id, ok := selectionCommand(args[i : i+2])
+				if !ok {
+					return o, fmt.Errorf("invalid Antigravity selector")
+				}
+				o.Sessions = append(o.Sessions, id)
+				i++
+				continue
+			}
 			if i+2 >= len(args) {
 				return o, fmt.Errorf("incomplete resume command")
 			}
@@ -169,7 +181,9 @@ func parse(args []string) (options, error) {
 			if !ok {
 				return o, fmt.Errorf("invalid resume command for %s", a)
 			}
-			o.Sessions = append(o.Sessions, id)
+			if e := o.addResumeSelector(id); e != nil {
+				return o, e
+			}
 			i += 2
 			continue
 		}
@@ -233,6 +247,38 @@ func parse(args []string) (options, error) {
 			val = args[i]
 		}
 		switch key {
+		case "--provider-home":
+			p, path, ok := strings.Cut(val, "=")
+			p = history.ProviderName(p)
+			if !ok || path == "" || !history.IsProvider(p) {
+				return o, fmt.Errorf("--provider-home expects PROVIDER=PATH with a supported provider")
+			}
+			var pathErr error
+			path, pathErr = filepath.Abs(path)
+			if pathErr != nil {
+				return o, pathErr
+			}
+			switch p {
+			case "codex":
+				o.CodexHome = path
+			case "claude":
+				o.ClaudeHome = path
+			case "cursor":
+				o.CursorHome = path
+			case "copilot":
+				o.CopilotHome = path
+			case "gemini":
+				o.GeminiHome = path
+			case "grok":
+				o.GrokHome = path
+			case "opencode":
+				return o, fmt.Errorf("use --db for OpenCode")
+			default:
+				if o.ProviderHomes == nil {
+					o.ProviderHomes = map[string]string{}
+				}
+				o.ProviderHomes[p] = path
+			}
 		case "--cursor-home":
 			o.CursorHome = val
 		case "--copilot-home":
@@ -242,7 +288,7 @@ func parse(args []string) (options, error) {
 		case "--grok-home":
 			o.GrokHome = val
 		case "--client":
-			o.Client = val
+			o.Client = history.ProviderName(val)
 		case "--scope":
 			o.Scope = val
 		case "--config":

@@ -23,13 +23,20 @@ func normalizeProvider(p string) string {
 	switch p {
 	case "grokbuild", "grok-build":
 		return "grok"
+	case "antigravity":
+		return "agy"
+	case "minimax", "minimax-code":
+		return "mcode"
+	case "oh-my-pi":
+		return "omp"
 	}
 	return p
 }
 func isExtendedProvider(p string) bool {
-	switch p {
-	case "cursor", "copilot", "gemini", "grok":
-		return true
+	for _, v := range ExtendedProviders() {
+		if p == v {
+			return true
+		}
 	}
 	return false
 }
@@ -53,6 +60,9 @@ func DefaultCursorRoot() string {
 	}
 }
 func providerRoot(p string, r Roots) string {
+	if v, ok := r.Additional[p]; ok {
+		return v
+	}
 	switch p {
 	case "cursor":
 		return r.Cursor
@@ -67,6 +77,9 @@ func providerRoot(p string, r Roots) string {
 }
 
 func walkProvider(ctx context.Context, p string, roots Roots, visit func(SessionRef) error, warn func(string, error)) error {
+	if isAdditional(p) {
+		return walkAdditional(ctx, p, roots, visit, warn)
+	}
 	base := providerRoot(p, roots)
 	if base == "" {
 		return nil
@@ -165,6 +178,9 @@ func resolveExtended(provider, id string, roots Roots) (SessionRef, error) {
 }
 
 func detectExtended(path string) (SessionRef, bool, error) {
+	if r, ok, e := detectAdditional(path); ok || e != nil {
+		return r, ok, e
+	}
 	abs, e := filepath.Abs(path)
 	if e != nil {
 		return SessionRef{}, false, e
@@ -287,6 +303,9 @@ func readBounded(path string, n int64) ([]byte, error) {
 }
 
 func extendedMetadata(ctx context.Context, ref SessionRef) (DiscoveredSession, error) {
+	if isAdditional(ref.Provider) {
+		return additionalMetadata(ctx, ref)
+	}
 	info, e := os.Stat(ref.File)
 	if e != nil {
 		return DiscoveredSession{}, e

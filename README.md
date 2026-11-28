@@ -6,7 +6,7 @@
 
 How did we solve that problem last time? Which command worked? What failed? Where is the tool output from before context compaction?
 
-**Session Archaeologist makes local OpenCode, Codex, Claude Code, Cursor, GitHub Copilot CLI, Gemini CLI, and Grok Build histories queryable and traceable.** Inspect them directly in your terminal, or connect through MCP so your working agent can consult earlier sessions as needed.
+**Session Archaeologist makes local histories from 18 coding agents queryable and traceable** — including OpenCode, Codex, Claude Code, Cursor, Copilot CLI, Gemini CLI, Grok Build, Kimi Code, Hermes, Pi and OpenClaw. See the [full support matrix](docs/PROVIDERS.md) for formats and evidence depth. Inspect them directly in your terminal, or connect through MCP so your working agent can consult earlier sessions as needed.
 
 ```text
 User–assistant conversation  →  Calls behind a reply  →  Original inputs and results
@@ -34,7 +34,7 @@ The tool retrieves records; the agent interprets and summarizes them. The query 
 | --- | --- |
 | **Conversation first, details on demand** | Understand requirements and conclusions before pulling tool details into context. |
 | **Original evidence** | Check actual arguments, outputs, errors, and exit codes to establish what happened. |
-| **Seven providers in one query** | Mix desktop Cursor records and coding CLI histories when work spans several agents. |
+| **18 providers in one query** | Mix desktop Cursor records and coding CLI histories when work spans several agents. |
 | **Built for agents** | 15 MCP tools with source locations and follow-up actions for continued investigation. |
 | **Local reads, preserved history** | Read original databases or JSONL files without uploading history or deploying an extra service. |
 | **On-demand loading and bounded caching** | Read complete bodies when needed; reclaim metadata caches through capacity limits, expiry, and manual cleanup. |
@@ -51,7 +51,7 @@ sa --help
 
 `sa` and `session-archaeologist` are two command names for the same tool. Native binaries are included in the package, with no separate binary download during installation.
 
-**New in 0.3.0:** Cursor, Copilot CLI, Gemini CLI and Grok Build history adapters and MCP registration. These require a 0.3.0 build; the published 0.2.0 retains its original three providers. Before registry publication, install the local archive with `npm install -g ./dist/session-archaeologist-0.3.0.tgz`. Discovery, diagnostics and registration for the original clients remain available from 0.2.0 onward.
+**0.4.0 development build:** covers all 17 session-provider families in CC Switch, plus Cursor, and registers MCP for 17 clients. Some formats retain dialogue only; the [matrix](docs/PROVIDERS.md) states the exact evidence available. New adapters need the 0.4.0 build: `npm install -g ./dist/session-archaeologist-0.4.0.tgz`. A registry install uses the published version; check it with `sa --version`.
 
 Installation makes the commands available. Register MCP explicitly for your client:
 
@@ -61,7 +61,7 @@ sa doctor --check-mcp
 sa mcp install --client codex
 ```
 
-Also supported: `--client claude`, `opencode`, `cursor`, `copilot`, `gemini`, and `grok`. Installation defaults to user scope; add `--scope project --project PATH` for a project (Copilot CLI uses user configuration). Use `--dry-run` to preview or `sa mcp uninstall --client codex` to remove the registration. Existing configuration is backed up before changes. Reload your client's MCP connection afterward.
+Use `--client` with any provider in the [MCP configuration matrix](docs/PROVIDERS.md#mcp-client-configuration), including `claude`, `cursor`, `copilot`, `kimi`, `hermes`, `pi` and `omp`. OpenClaw history is supported; it has no native MCP registration in the reference integration. Installation defaults to user scope; add `--scope project --project PATH` for a project (Copilot CLI uses user configuration). Use `--dry-run` to preview or `sa mcp uninstall --client codex` to remove the registration. Existing configuration is backed up before changes. Reload your client's MCP connection afterward.
 
 See the [0.2.0 onboarding guide, in Chinese](docs/ONBOARDING.md) for paths, configuration formats and diagnostic behavior. Registry installation alone keeps client configuration unchanged.
 
@@ -69,6 +69,9 @@ New-provider examples:
 
 ```sh
 sa discover --provider cursor --recent 20
+sa discover --provider kimi --recent 20
+sa discover --provider hermes --recent 20
+sa conversation -s pi:SESSION_ID -s openclaw:OTHER_ID
 sa conversation "copilot --resume SESSION_ID"
 sa conversation "gemini --resume SESSION_ID"
 sa conversation "grok --resume SESSION_ID"

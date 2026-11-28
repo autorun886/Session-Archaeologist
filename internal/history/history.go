@@ -14,6 +14,7 @@ import (
 )
 
 type Source struct {
+	Encoding      string `json:"encoding,omitempty"`
 	Provider      string `json:"provider,omitempty"`
 	File          string `json:"file,omitempty"`
 	Line          int64  `json:"line,omitempty"`

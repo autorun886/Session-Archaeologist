@@ -1,7 +1,7 @@
 {
   "name": "session-archaeologist",
-  "version": "0.3.0",
-  "description": "Inspect OpenCode, Codex, Claude Code, Cursor, Copilot CLI, Gemini CLI and Grok Build histories through CLI and MCP",
+  "version": "0.4.0",
+  "description": "Explore original histories from 18 coding agents with progressive CLI and MCP evidence tools",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -9,10 +9,41 @@
   },
   "homepage": "https://github.com/autorun886/Session-Archaeologist#readme",
   "bugs": "https://github.com/autorun886/Session-Archaeologist/issues",
-  "keywords": ["mcp", "cli", "opencode", "codex", "claude-code", "cursor", "copilot", "gemini", "grok", "session-history"],
-  "engines": {"node": ">=20"},
-  "os": ["win32", "linux", "darwin"],
-  "cpu": ["x64", "arm64"],
+  "keywords": [
+    "mcp",
+    "cli",
+    "opencode",
+    "codex",
+    "claude-code",
+    "cursor",
+    "copilot",
+    "gemini",
+    "grok",
+    "session-history",
+    "antigravity",
+    "codebuddy",
+    "deepseek",
+    "hermes",
+    "kimi",
+    "minimax",
+    "oh-my-pi",
+    "openclaw",
+    "pi",
+    "workbuddy",
+    "zcode"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "win32",
+    "linux",
+    "darwin"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ],
   "bin": {
     "sa": "npm/cli.cjs",
     "session-archaeologist": "npm/cli.cjs"

@@ -16,6 +16,7 @@ import (
 )
 
 type Roots struct {
+	Additional                    map[string]string
 	DB, Codex, Claude             string
 	Cursor, Copilot, Gemini, Grok string
 	Files                         map[string]string

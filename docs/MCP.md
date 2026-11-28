@@ -1,5 +1,6 @@
 # MCP 接入
 
+0.4.0 开发版覆盖 18 类历史来源、17 种 MCP 客户端。工具数保持 15；`provider_home` 数组支持 `PROVIDER=PATH`，例如 `["kimi=D:/history/kimi","pi=D:/history/pi/agent"]`。新来源的存储、配置路径与证据范围见[支持矩阵](PROVIDERS.md)。`source` 也接受 `pi=D:/exports/session.jsonl` 这样的显式格式提示。
 0.3.0 扩展现有工具的 provider 与根目录参数，工具数保持 15；`mcp install/uninstall --client` 新增 cursor/copilot/gemini/grok。Copilot CLI 使用用户级配置。详见 [来源与客户端支持](PROVIDERS.md)。
 
 0.2.0 提供 `sa mcp install --client codex|claude|opencode`、项目/用户作用域、dry-run、备份与卸载，以及 `sa doctor --check-mcp`。详见 [上手说明](ONBOARDING.md)。新增的 `sa_discover` 可在不知道会话 ID 时查找会话；当前共 15 个工具。`sa mcp` 本身继续启动 stdio 服务。

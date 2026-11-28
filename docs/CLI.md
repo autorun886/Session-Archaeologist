@@ -1,5 +1,6 @@
 # CLI 使用说明（输出协议 0.2）
 
+0.4.0 开发版支持 18 类来源；新增 `--provider-home PROVIDER=PATH`（可重复）和 `--source PROVIDER=PATH` 格式提示。客户端注册支持 17 种客户端；DSH 默认处理 web、desktop 和已初始化的 headless/acp profile。详见[来源与 MCP 配置矩阵](PROVIDERS.md)。
 0.3.0 新增 Cursor、GitHub Copilot CLI、Gemini CLI 和 Grok Build，继续复用全部查询命令。根目录覆盖、来源选择、原始记录定位及兼容边界见 [来源支持矩阵](PROVIDERS.md)。
 
 0.2.0 新增 `--version`、`doctor [--check-mcp]`、`discover`、不带 ID 的 `sessions` 发现，以及 `mcp install/uninstall --client codex|claude|opencode`。使用与配置位置见 [上手说明](ONBOARDING.md)。版本号和输出 schema 独立：二进制版本为发布版本或 `dev`，输出 schema 仍为 `0.2`。
@@ -22,7 +23,7 @@ go test ./...
 
 ## 多会话输入
 
-三种来源可以在一次命令中混合选择，既接受带引号的完整命令，也接受展开的命令参数；这些内容仅用于选择历史，不会执行 resume 命令。
+这些来源可以在一次命令中混合选择，既接受带引号的完整命令，也接受展开的命令参数；这些内容仅用于选择历史，不会执行 resume 命令。
 
 ```powershell
 .\bin\sa.exe sessions "opencode -s ses_df8f7b99dffeLV0uggVvGMVhPB" "codex resume 01a21ce6-0190-7353-921d-a18d7234db89" "claude --resume f7cc32fa-57aa-4888-9d36-5f4c92ddecfe"
@@ -253,7 +254,7 @@ OpenCode 的单条 `message` 和 `MESSAGE_ID@PART_INDEX` 形式的 `result` 直�
 
 `--cache off` 完全关闭查询的缓存读写；`--cache-memory-mb 0` 只关闭进程内 LRU，磁盘缓存仍可使用。生成的续读和证据跳转参数会保留缓存配置。CLI 进程退出时释放内存缓存；目录管理器支持在长生命周期调用方中复用。
 
-缓存失效检测覆盖源路径、大小、修改时间和文件头/尾；OpenCode 还包括 WAL，并在读快照前后验证。数据库变化时采取保守失效策略，包括其他 session 的写入；不依赖 session 的更新时间字段，也不逐字节计算整个数据库的哈希。OpenCode 的源读取与正文展开共享只读事务，输出开始前释放；JSONL 固定打开时的文件长度，按原有前缀读取。目录更新覆盖原来的缓存文件，不积累旧 generation。三种来源共享同一组缓存容量限制。
+缓存失效检测覆盖源路径、大小、修改时间和文件头/尾；OpenCode 还包括 WAL，并在读快照前后验证。数据库变化时采取保守失效策略，包括其他 session 的写入；不依赖 session 的更新时间字段，也不逐字节计算整个数据库的哈希。OpenCode 的源读取与正文展开共享只读事务，输出开始前释放；JSONL 固定打开时的文件长度，按原有前缀读取。目录更新覆盖原来的缓存文件，不积累旧 generation。所有来源共享同一组缓存容量限制。
 
 缓存文件带格式版本、大小约束和 SHA-256 校验，采用同目录临时文件加重命名发布；损坏、不兼容、权限错误或缓存写入竞争会回退原始读取。缓存不是证据副本，也不是历史完整性的证明。
 

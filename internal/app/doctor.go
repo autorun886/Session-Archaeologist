@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/tailscale/hujson"
+	"gopkg.in/yaml.v3"
 	"session-archaeologist/internal/cache"
 	"session-archaeologist/internal/history"
 )
@@ -91,7 +92,23 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 	} else {
 		add("cache", "ok", o.CacheDir, fmt.Sprintf("%d entries, %d disk bytes; initialized=%t; query cache=%s", status.Entries, status.DiskBytes, status.Initialized, o.CacheMode), "")
 	}
-	clients := []string{"codex", "claude", "opencode", "cursor", "copilot", "gemini", "grok"}
+	for _, provider := range history.ExtendedProviders()[4:] {
+		path := o.roots().Additional[provider]
+		if _, e := os.Stat(path); os.IsNotExist(e) {
+			add(provider, "missing", path, "Native home is absent; optional provider.", "Use --provider-home "+provider+"=PATH")
+		} else if e != nil {
+			add(provider, "error", path, e.Error(), "Check read permissions.")
+		} else {
+			available++
+			add(provider, "ok", path, "Native home exists; discovery reports format-specific read errors.", "")
+		}
+	}
+	clients := []string{}
+	for _, p := range history.Providers() {
+		if p != "openclaw" {
+			clients = append(clients, p)
+		}
+	}
 	if o.Client != "" {
 		clients = []string{o.Client}
 	}
@@ -139,6 +156,34 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 }
 
 func hasMCPRegistration(client string, data []byte) (bool, error) {
+	if client == "hermes" || client == "dsh" {
+		var doc yaml.Node
+		if e := yaml.Unmarshal(data, &doc); e != nil {
+			return false, e
+		}
+		if len(doc.Content) == 0 {
+			return false, nil
+		}
+		root := doc.Content[0]
+		if client == "hermes" {
+			return yamlField(yamlField(root, "mcp_servers"), serverName) != nil, nil
+		}
+		if root.Kind != yaml.SequenceNode {
+			return false, fmt.Errorf("DSH profile must be a sequence")
+		}
+		for _, entry := range root.Content {
+			list := []*yaml.Node{entry}
+			if insert := yamlField(entry, "insert"); insert != nil {
+				list = insert.Content
+			}
+			for _, e := range list {
+				if yamlString(yamlField(e, "name")) == "@deepseek-ai/dsh-mcp-client" && yamlString(yamlField(yamlField(e, "config"), "serverName")) == serverName {
+					return true, nil
+				}
+			}
+		}
+		return false, nil
+	}
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	var root map[string]any
 	if client == "codex" || client == "grok" {
@@ -160,7 +205,7 @@ func hasMCPRegistration(client string, data []byte) (bool, error) {
 	if root == nil {
 		return false, fmt.Errorf("expected a configuration object")
 	}
-	if client == "claude" || client == "cursor" || client == "copilot" || client == "gemini" {
+	if client == "claude" || client == "cursor" || client == "copilot" || client == "gemini" || history.IsAdditional(client) {
 		return v.Find("/mcpServers/"+serverName) != nil, nil
 	}
 	return v.Find("/mcp/servers/"+serverName) != nil || v.Find("/mcp/"+serverName) != nil, nil

@@ -6,7 +6,7 @@
 
 上次那个问题是怎么解决的？运行过什么命令？哪次尝试失败了？上下文压缩后，关键工具输出还在哪里？
 
-**Session Archaeologist 把 OpenCode、Codex、Claude Code、Cursor、GitHub Copilot CLI、Gemini CLI 和 Grok Build 的本地会话历史，变成可查询、可追溯的执行记录。** 你可以在终端直接查，也可以通过 MCP，让正在工作的 Agent 按需查阅旧会话。
+**Session Archaeologist 将 18 种编程 Agent 的本地历史变成可查询、可追溯的记录。** 覆盖 OpenCode、Codex、Claude Code、Cursor、Copilot CLI、Gemini CLI、Grok Build，以及 Kimi、Hermes、Pi、OpenClaw 等。你可以在终端查询，也可以通过 MCP 让 Agent 按需查阅。各格式的实际支持深度见[完整矩阵](docs/PROVIDERS.md)。
 
 ```text
 用户与 Agent 的对话  →  某次回复前的工具调用  →  原始参数与结果
@@ -34,7 +34,7 @@
 | --- | --- |
 | **先对话，再深入** | 先理解需求与结论，感兴趣时再看工具细节，减少无关日志进入上下文。 |
 | **回到原始证据** | 查看实际参数、输出、错误和退出码，核对当时到底发生了什么。 |
-| **七种来源一起查** | Cursor 桌面记录与多种编码 CLI 历史可混合选择，方便复盘分散在不同 Agent 中的工作。 |
+| **18 种来源一起查** | Cursor 桌面记录与多种编码 CLI 历史可混合选择，方便复盘分散在不同 Agent 中的工作。 |
 | **适合 Agent 使用** | 15 个 MCP 工具，带来源定位与后续读取动作，方便持续追查。 |
 | **本地读取，保留历史** | 无需上传历史或部署额外服务；工具直接读取原始数据库或 JSONL。 |
 | **按需加载，有界缓存** | 完整正文需要时才读，元数据缓存支持容量回收、过期及手动清理。 |
@@ -51,7 +51,7 @@ sa --help
 
 `sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
 
-**0.3.0 新增：** Cursor、Copilot CLI、Gemini CLI、Grok Build 历史适配与 MCP 注册，需要 0.3.0 构建；已发布的 0.2.0 保持原有三类来源。正式发布前，可用 `npm install -g ./dist/session-archaeologist-0.3.0.tgz` 安装本地包。会话发现、诊断及原有客户端注册功能自 0.2.0 起可用。
+**0.4.0 开发版：** 已覆盖 CC Switch 的 17 类会话来源，加上 Cursor 共 18 类；支持 17 种客户端的 MCP 注册。部分格式仅保存展示对话，具体证据范围见[支持矩阵](docs/PROVIDERS.md)。新适配需使用 0.4.0 构建：`npm install -g ./dist/session-archaeologist-0.4.0.tgz`。从 npm 仓库安装会取得已发布版本，请用 `sa --version` 核对。
 
 安装后，用命令显式注册到目标 MCP 客户端：
 
@@ -61,7 +61,7 @@ sa doctor --check-mcp
 sa mcp install --client codex
 ```
 
-也支持 `--client claude`、`opencode`、`cursor`、`copilot`、`gemini` 和 `grok`。默认安装到用户作用域；项目级使用 `--scope project --project PATH`，Copilot CLI 使用用户级配置。`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可卸载注册。修改前会备份已有配置，完成后重新加载客户端 MCP 连接。
+`--client` 支持[客户端矩阵](docs/PROVIDERS.md#mcp-client-configuration)中的 17 种来源，包括 `claude`、`cursor`、`copilot`、`kimi`、`hermes`、`pi` 和 `omp`。OpenClaw 支持历史读取，其参考集成没有原生 MCP 配置。默认安装到用户作用域；项目级使用 `--scope project --project PATH`，Copilot CLI 使用用户级配置。`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可卸载注册。修改前会备份已有配置，完成后重新加载客户端 MCP 连接。
 
 配置位置、格式与诊断行为详见 [0.2.0 上手说明](docs/ONBOARDING.md)。单独执行 npm 安装保持客户端配置原样。
 

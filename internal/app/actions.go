@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 )
 
@@ -34,6 +35,14 @@ func cliArguments(o options) []string {
 	}
 	db, _ := filepath.Abs(o.DB)
 	a := []string{o.Command, "--db", db}
+	keys := make([]string, 0, len(o.ProviderHomes))
+	for p := range o.ProviderHomes {
+		keys = append(keys, p)
+	}
+	sort.Strings(keys)
+	for _, p := range keys {
+		a = append(a, "--provider-home", p+"="+o.ProviderHomes[p])
+	}
 	defaults := sourceDefaults()
 	for _, kv := range [][3]string{{"--cursor-home", o.CursorHome, defaults.CursorHome}, {"--copilot-home", o.CopilotHome, defaults.CopilotHome}, {"--gemini-home", o.GeminiHome, defaults.GeminiHome}, {"--grok-home", o.GrokHome, defaults.GrokHome}} {
 		if kv[1] != "" && kv[1] != kv[2] {

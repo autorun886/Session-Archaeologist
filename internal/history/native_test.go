@@ -160,9 +160,9 @@ func TestNativeProvidersProgressiveEvidenceAndCache(t *testing.T) {
 			if warm.Metrics().CacheBytes == 0 {
 				t.Fatal("catalogue cache missed")
 			}
-			key := cache.Key("native-v1:"+provider+":"+ref.File, ref.ID)
+			key := cache.Key("native-v2:"+provider+":"+ref.File, ref.ID)
 			stamp, _ := sourceStamp(ref.File)
-			encoded, ok := manager.Get(key, stamp+":native-1")
+			encoded, ok := manager.Get(key, stamp+":native-2")
 			if !ok {
 				t.Fatal("no cache entry")
 			}

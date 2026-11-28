@@ -38,7 +38,7 @@ type DiscoveryOptions struct {
 func Discover(ctx context.Context, roots Roots, o DiscoveryOptions) ([]DiscoveredSession, []DiscoveryWarning, error) {
 	o.Provider = normalizeProvider(o.Provider)
 	if o.Provider != "" && o.Provider != "opencode" && o.Provider != "codex" && o.Provider != "claude" && !isExtendedProvider(o.Provider) {
-		return nil, nil, fmt.Errorf("provider must be opencode, codex, claude, cursor, copilot, gemini or grok")
+		return nil, nil, fmt.Errorf("provider must be one of %s", strings.Join(Providers(), ", "))
 	}
 	items := []DiscoveredSession{}
 	warnings := []DiscoveryWarning{}
@@ -131,7 +131,7 @@ func Discover(ctx context.Context, roots Roots, o DiscoveryOptions) ([]Discovere
 			}
 		}
 	}
-	for _, provider := range []string{"cursor", "copilot", "gemini", "grok"} {
+	for _, provider := range ExtendedProviders() {
 		if o.Provider != "" && o.Provider != provider {
 			continue
 		}

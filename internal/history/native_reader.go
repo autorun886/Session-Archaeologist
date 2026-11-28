@@ -17,6 +17,9 @@ import (
 type nativeReader struct {
 	*LogReader
 	closeStore func()
+	scanStore  func(*logBuilder) error
+	agyPending []string
+	kimiHuman  bool
 }
 
 func openNative(ctx context.Context, ref SessionRef, c *cache.Manager) (Access, error) {
@@ -25,6 +28,12 @@ func openNative(ctx context.Context, ref SessionRef, c *cache.Manager) (Access, 
 		return nil, e
 	}
 	n := &nativeReader{LogReader: r}
+	if isAdditional(ref.Provider) {
+		if e = n.attachAdditional(); e != nil {
+			n.Close()
+			return nil, e
+		}
+	}
 	if ref.Provider == "cursor" && strings.EqualFold(filepath.Ext(ref.File), ".txt") {
 		n.attachCursorText()
 	}
@@ -50,8 +59,8 @@ func (n *nativeReader) Close() {
 func (n *nativeReader) load() error {
 	r := n.LogReader
 	r.stats.Mode = "native_" + r.ref.Provider
-	key := cache.Key("native-v1:"+r.ref.Provider+":"+r.ref.File, r.ref.ID)
-	stamp := r.stamp + ":native-1"
+	key := cache.Key("native-v2:"+r.ref.Provider+":"+r.ref.File, r.ref.ID)
+	stamp := r.stamp + ":native-2"
 	if r.cache != nil && r.stamp != "" {
 		if data, ok := r.cache.Get(key, stamp); ok {
 			var w logWire
@@ -72,7 +81,13 @@ func (n *nativeReader) load() error {
 	}
 	b := &logBuilder{r: r, s: Session{ID: Qualified(r.ref.Provider, r.ref.ID), Provider: r.ref.Provider, SourceFile: r.ref.File, Title: r.ref.ID, compact: true}, native: map[string]int{}, parents: map[string]string{}, users: map[string]string{}, seen: map[string]bool{}, results: map[string][]Source{}, resultError: map[string]bool{}}
 	b.s.Coverage = Coverage{Summary: CoverageSummary{SessionID: b.s.ID, HistoricalCompleteness: "unknown; original provider records only", ReadTracking: "not_tracked"}, Items: []CoverageItem{}}
-	if r.ref.Provider == "grok" || r.ref.Provider == "gemini" || r.ref.Provider == "copilot" {
+	switch r.ref.Provider {
+	case "pi", "omp", "kimi", "hermes":
+		n.note(b, "physical_history", "Original physical history is retained, including recorded branches, rewinds and compacted rows; this is not the client's active-branch projection.", Source{Provider: r.ref.Provider, File: r.ref.File, SessionID: b.s.ID})
+	case "mcode":
+		n.note(b, "display_history_only", "MiniMax runtime display messages contain conversation text, not an execution trace; missing tool calls are not inferred.", Source{Provider: r.ref.Provider, File: r.ref.File, SessionID: b.s.ID})
+	}
+	if r.ref.Provider == "grok" || r.ref.Provider == "gemini" || r.ref.Provider == "copilot" || r.ref.Provider == "kimi" || r.ref.Provider == "agy" && !isNativeDB(r.ref) {
 		if meta, e := extendedMetadata(r.ctx, r.ref); e == nil {
 			b.s.Title = meta.Title
 			b.s.Directory = meta.Directory
@@ -80,6 +95,8 @@ func (n *nativeReader) load() error {
 	}
 	var e error
 	switch {
+	case n.scanStore != nil:
+		e = n.scanStore(b)
 	case n.closeStore != nil:
 		e = n.scanCursor(b)
 	case r.ref.Provider == "gemini" && strings.EqualFold(filepath.Ext(r.ref.File), ".json"):
@@ -263,6 +280,9 @@ func finishNative(b *logBuilder) {
 	counts, unanswered := map[string]int{}, map[string]int{}
 	for i := range b.s.Calls {
 		c := &b.s.Calls[i]
+		if c.ExitCode != nil && *c.ExitCode != 0 {
+			c.Status = "error"
+		}
 		if c.ResultTruncated != nil && *c.ResultTruncated {
 			b.s.Coverage.Summary.TruncatedResults++
 		}
@@ -354,7 +374,11 @@ func (n *nativeReader) HydrateEntries(entries []Entry, calls []Call, ids bool) e
 				if e != nil {
 					return e
 				}
-				text.WriteString(nativeText(raw))
+				if isAdditional(n.ref.Provider) && (v.Role == "user" || v.Role == "assistant") {
+					text.WriteString(dialogueContent(decodeHermesContent(n.ref.Provider, raw)))
+				} else {
+					text.WriteString(nativeText(raw))
+				}
 			}
 			v.Text = text.String()
 			v.TextDeferred = false
@@ -369,7 +393,7 @@ func (n *nativeReader) HydrateCall(c *Call, inputOnly bool) error {
 	if e != nil {
 		return e
 	}
-	input, e := pointer(record, c.InputPointer)
+	input, e := nativePointer(record, c.InputPointer)
 	if e != nil {
 		if c.InputPreview == "null" {
 			input = json.RawMessage("null")
@@ -391,14 +415,14 @@ func (n *nativeReader) HydrateCall(c *Call, inputOnly bool) error {
 			return e
 		}
 		records = append(records, raw)
-		value, e := pointer(raw, source.Pointer)
+		value, e := nativePointer(raw, source.Pointer)
 		if e != nil {
 			return e
 		}
 		if source.Provider == "cursor" && strings.Contains(source.Pointer, "/toolFormerData/result") {
 			value = decodedInput(value)
 		}
-		texts = append(texts, nativeText(value))
+		texts = append(texts, nativeText(decodeHermesContent(n.ref.Provider, value)))
 	}
 	content, _ := json.Marshal([]map[string]any{{"type": "text", "text": strings.Join(texts, "\n")}})
 	meta, _ := json.Marshal(map[string]any{"status": c.Status, "exit": c.ExitCode, "result_sources": c.ResultSources})
