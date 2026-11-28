@@ -1,158 +1,208 @@
-# Session Archaeologist
+﻿# Session Archaeologist
 
-**从对话回到执行证据。**
+**让 AI 查回它做过的事。**
 
-中文 | [English](README.en.md)
+中文 | [English](README.en.md) · [npm](https://www.npmjs.com/package/session-archaeologist)
 
-Session Archaeologist 是面向用户与 AI Agent 的本地会话历史查询工具。它读取 **OpenCode、Codex 和 Claude Code** 的原始记录，帮助你找回上下文压缩前仍保存在历史中的命令、工具参数、执行结果和决策背景。
+上次那个问题是怎么解决的？运行过什么命令？哪次尝试失败了？上下文压缩后，关键工具输出还在哪里？
 
-先看用户与 Agent 的直接对话，再按需深入某次回复前的工具调用，最后读取单次调用的原始结果。CLI 与 stdio MCP 共用查询核心，Windows 下以单个 Go 二进制运行。
+**Session Archaeologist 把 OpenCode、Codex 和 Claude Code 的本地会话历史，变成可查询、可追溯的执行记录。** 你可以在终端直接查，也可以通过 MCP，让正在工作的 Agent 按需查阅旧会话。
 
-## 功能
-
-- **多来源、多会话**：一次选择多个会话，支持混合三种 Agent 的历史。
-- **逐层取证**：直接对话 → 回复或用户请求关联的调用 → 原始输入与结果。
-- **搜索与定位**：关键词、正则、工具名、路径和状态过滤，以及事件上下文。
-- **执行概览**：每轮请求的工具分布、记录中的错误、退出码及结构化文件操作。
-- **来源追溯**：保留会话 ID、原始消息及数据库或 JSONL 来源位置。
-- **大结果续读**：字符预算、分页和哈希校验续读，按需获取完整原文。
-- **MCP 接入**：14 个工具，返回可直接继续调用的 MCP 动作。
-- **有界缓存**：精简元数据目录、按需读取正文、容量回收及过期清理。
-
-工具保留原始历史，无需额外数据库、索引服务或模型 API。历史中的命令只作为证据读取。
-
-## 构建
-
-需要 **Go 1.25 或更新版本**。首次构建需要下载依赖。
-
-```powershell
-$env:CGO_ENABLED = '0'
-go build -trimpath -o bin/sa.exe ./cmd/sa
+```text
+用户与 Agent 的对话  →  某次回复前的工具调用  →  原始参数与结果
+      先了解经过              再定位操作              最后核对证据
 ```
 
-构建后运行仅需 `sa.exe`，无需安装 Go、Node、Python 或对应 Agent CLI。
+从几句对话开始，逐层找到真正需要的命令和结果。长会话也可以分段读取。
 
-## 快速开始
+## 什么时候用它？
 
-将示例中的 `SESSION_ID`、`UUID` 和路径替换为实际值。可直接传入熟悉的恢复命令，也可使用 `-s` 选择会话：
+- **接着做之前的工作**：换了窗口、换了 Agent，或经历多轮上下文压缩后，查回先前的调查与实现过程。
+- **找回有效做法**：定位曾经成功的命令、配置和修改步骤，核对当时实际返回的结果。
+- **复盘失败尝试**：搜索报错，查看前后事件，了解试过哪些方法、哪里出了问题。
+- **跨会话整理经验**：同时读取多个 Agent 的会话，为工作总结、交接说明和后续决策提供原始依据。
 
-```powershell
-.\bin\sa.exe sessions "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID"
-.\bin\sa.exe conversation "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID" --limit 20
-.\bin\sa.exe conversation -s codex:UUID -s claude:UUID
+例如，接入 MCP 后，你可以让 Agent：
+
+> 帮我回顾这个 Codex 会话。先看用户和助手的对话，找到最终方案，再按需查看之前的工具调用。列出关键命令、失败尝试和验证结果，并附上来源。
+
+工具负责取回记录，Agent 负责理解和总结；查询工具本身无需模型 API。
+
+## 它有什么优势？
+
+| 特点 | 对你有什么用 |
+| --- | --- |
+| **先对话，再深入** | 先理解需求与结论，感兴趣时再看工具细节，减少无关日志进入上下文。 |
+| **回到原始证据** | 查看实际参数、输出、错误和退出码，核对当时到底发生了什么。 |
+| **三种来源一起查** | OpenCode、Codex、Claude Code 会话可混合选择，方便复盘分散在不同 Agent 中的工作。 |
+| **适合 Agent 使用** | 14 个 MCP 工具，带来源定位与后续读取动作，方便持续追查。 |
+| **本地读取，保留历史** | 无需上传历史或部署额外服务；工具直接读取原始数据库或 JSONL。 |
+| **按需加载，有界缓存** | 完整正文需要时才读，元数据缓存支持容量回收、过期及手动清理。 |
+| **安装即可运行** | npm 包内附带六个平台版本，无需安装 Go 或对应的 Agent CLI。 |
+
+## 安装：一条命令
+
+需要 **Node.js 20 或更新版本**，支持 **Windows、Linux、macOS 的 x64 / arm64**。
+
+```sh
+npm install -g session-archaeologist
+sa --help
 ```
 
-会话按选择顺序展示，重复选择会去重。每项保留所属会话，跨会话关系由使用者依据证据判断。
+`sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
 
-从对话结果复制回复条目的 `id`，或用户请求的消息 ID，深入工具调用：
+**npm 安装只安装命令，当前版本尚未自动注册到 MCP 客户端。** 终端查询现在就能使用；让 Agent 调用时，再完成下面的 MCP 配置。
 
-```powershell
-.\bin\sa.exe calls -s codex:UUID --reply REPLY_ID
-.\bin\sa.exe calls -s codex:UUID --user USER_MESSAGE_ID
-.\bin\sa.exe result -s codex:UUID --call CALL_ID --view output
-.\bin\sa.exe result -s codex:UUID --call CALL_ID --view raw --budget 0
+## 先用一次：查看一个旧会话
+
+### 1. 把恢复会话的命令交给它
+
+将你已有的恢复命令放在引号中，作为查询参数：
+
+```sh
+sa conversation "codex resume UUID"
+sa conversation "claude --resume UUID"
+sa conversation "opencode -s ses_SESSION_ID"
 ```
 
-`--user` 覆盖整轮请求，包括尚无回复的调用；`calls --all` 查看全部调用。默认调用列表只展示输入预览；`result` 默认读取原始记录，`--view input` 或 `output` 聚焦具体字段。
+把 `UUID`、`ses_SESSION_ID` 替换成真实会话 ID。恢复命令在这里用于定位历史，工具直接读取对应记录。
 
-```powershell
-.\bin\sa.exe search -s codex:UUID --in output --query 'error'
-.\bin\sa.exe overview -s codex:UUID
-.\bin\sa.exe context -s codex:UUID --at CALL_ID --before 3 --after 3
-.\bin\sa.exe coverage -s codex:UUID
+默认先展示用户与 Agent 的直接对话及压缩标记，工具输出留待下一步查看。结果为 JSON，适合脚本和 Agent 使用。
+
+### 2. 找到感兴趣的回复，查看之前的调用
+
+从对话中复制回复条目的 `id`，再从调用列表中复制调用的 `id`：
+
+```sh
+sa calls -s codex:UUID --reply REPLY_ID
+sa result -s codex:UUID --call CALL_ID --view output
 ```
 
-## 导入并复用多个会话
+这样就能从“Agent 最后说了什么”，追到“它做过哪些操作、工具返回了什么”。如果想查看整个用户请求期间的调用，使用 `--user USER_MESSAGE_ID`；`--all` 可查看全部调用。
 
-`import` 解析并校验来源，保存包含会话 ID 和来源路径的 JSON 清单：
+### 3. 直接搜索，或先看执行概览
 
-```powershell
-.\bin\sa.exe import "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID" --out sessions.json
-.\bin\sa.exe conversation --manifest sessions.json
-.\bin\sa.exe search --manifest sessions.json --in output --query 'error'
+```sh
+sa search -s codex:UUID --in output --query "error"
+sa overview -s codex:UUID
+sa context -s codex:UUID --at CALL_ID --before 3 --after 3
 ```
 
-也可直接选择原生 JSONL 文件：
+`overview` 展示各轮请求的执行概况；`context` 帮你查看某次调用或消息前后的事件。
 
-```powershell
-.\bin\sa.exe import --source 'D:\histories\codex.jsonl' --source 'D:\histories\claude.jsonl' --out sessions.json
+## 多个会话，一起查
+
+同一次查询可以混合多个来源。下面三条恢复命令会被选入同一查询：
+
+```sh
+sa conversation "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID"
 ```
 
-清单保存引用，原始历史继续留在原处。`--manifest` 和 `--source` 均可重复传入。
+经常使用同一组会话，可以保存为清单：
 
-## 接入 MCP
+```sh
+sa import "codex resume UUID" "claude --resume UUID" --out sessions.json
+sa conversation --manifest sessions.json
+sa search --manifest sessions.json --in output --query "error"
+```
 
-在支持 stdio MCP 的客户端中添加配置，将二进制路径替换为实际路径：
+清单保存会话和来源路径的引用，原始历史继续留在原处。也支持用 `--source PATH` 直接选择 Codex / Claude Code 的 JSONL 文件。
+
+## 让 Agent 自己查：接入 MCP
+
+完成 npm 全局安装后，在客户端的 MCP 配置入口添加一个 **stdio** 服务。以下为采用 `mcpServers` JSON 结构的客户端示例；具体配置文件和格式由客户端决定。
+
+**Windows：**
 
 ```json
 {
   "mcpServers": {
     "session-archaeologist": {
-      "command": "D:\\tools\\sa.exe",
+      "command": "cmd",
+      "args": ["/c", "sa", "mcp"]
+    }
+  }
+}
+```
+
+**Linux / macOS：**
+
+```json
+{
+  "mcpServers": {
+    "session-archaeologist": {
+      "command": "sa",
       "args": ["mcp"]
     }
   }
 }
 ```
 
-如需预选会话，将 args 设为 `["mcp", "--manifest", "D:\\histories\\sessions.json"]`。Agent 也可在工具参数的 `sessions` 数组中传入多个完整恢复命令或会话标识。
+客户端进程的 PATH 需要包含 Node 和全局 npm 命令。若使用独立二进制，则直接配置程序的绝对路径，args 为 `["mcp"]`。
 
-推荐调用顺序：`sa_sessions` → `sa_conversation` → `sa_calls` → `sa_result`。续读动作包含 `tool` 与 `arguments`，可直接继续调用。每次调用使用显式选择或服务启动时的默认选择。
+重新加载客户端的 MCP 服务后，让 Agent 调用 `sa_sessions` 或 `sa_conversation`，并传入你要调查的会话。例如，`sa_conversation` 的参数：
 
-详见 [MCP 接入说明](docs/MCP.md) 和 [客户端配置模板](examples/mcp-config.json)。
-
-## 命令与工具
-
-| CLI | MCP | 用途 |
-| --- | --- | --- |
-| `sessions` | `sa_sessions` | 会话信息、记录数量与未归属调用 |
-| `conversation` | `sa_conversation` | 直接对话及压缩标记 |
-| `calls` | `sa_calls` | 按回复、用户请求或全部范围查看调用 |
-| `result` | `sa_result` | 原始工具调用及关联结果 |
-| `message` | `sa_message` | 原始消息记录 |
-| `search` | `sa_search` | 消息与工具输入、输出搜索 |
-| `overview` | `sa_overview` | 每轮请求的执行事实概览 |
-| `context` | `sa_context` | 锚点前后的事件 |
-| `coverage` | `sa_coverage` | 来源边界、压缩及相关资源 |
-| `files` | `sa_files` | 结构化记录中的文件操作 |
-| `import` | `sa_import` | 校验来源并返回清单；CLI 支持 `--out` 保存 |
-| `cache status/prune/clear` | `sa_cache_status/prune/clear` | 缓存检查、回收与清空 |
-
-## 来源与覆盖范围
-
-| 来源 | 默认位置 | 覆盖参数 |
-| --- | --- | --- |
-| OpenCode | `%USERPROFILE%\.local\share\opencode\opencode.db`，支持 `XDG_DATA_HOME` | `--db PATH` |
-| Codex | `CODEX_HOME` 或 `%USERPROFILE%\.codex` 下的 `sessions`、`archived_sessions` | `--codex-home PATH` |
-| Claude Code | `CLAUDE_CONFIG_DIR` 或 `%USERPROFILE%\.claude` 下的 `projects` | `--claude-home PATH` |
-
-OpenCode 当前支持 `session_v2`、`session_message` 和 `session_part` 格式；Codex 与 Claude Code 读取原生 JSONL。通过 `--source` 指定文件，或通过 `--source-map provider:UUID=PATH` 覆盖已选来源的路径。
-
-结果以原始记录保留的证据为准：已有截断、缺失和压缩边界会保留或在覆盖报告中说明。Claude Code 子 Agent sidecar 当前列入覆盖清单，尚待自动展开。文件操作提取基于结构化工具参数；任意 shell 脚本的实际文件变更仍需核对结果。
-
-## 输出与缓存
-
-数据输出为 JSON，当前 `schema_version` 为 `0.2`。默认每次最多返回 **16000 个 JSON 字符**、列表最多 **50 项**。`--budget 0` 请求无限预算，`--limit 0` 在预算内尽量返回全部条目。后续内容使用返回的续读动作读取；哈希变化时重新开始读取。
-
-缓存保存精简元数据目录，完整工具正文按需从来源读取。默认限制：磁盘 **128 MiB**、内存编码目录 **16 MiB**、单条解码 **8 MiB**、最多 **256 条**、闲置 **7 天**过期。这些是缓存上限，查询和解析仍有临时内存开销。
-
-```powershell
-.\bin\sa.exe cache status
-.\bin\sa.exe cache prune
-.\bin\sa.exe cache clear
-.\bin\sa.exe conversation -s codex:UUID --cache off --profile
+```json
+{
+  "sessions": ["codex resume UUID", "claude --resume UUID"],
+  "limit": 20
+}
 ```
 
-清理仅处理本工具管理的缓存文件。MCP 长期运行时复用有界缓存，并串行执行查询与清理以控制峰值内存。
+Agent 可以按 `sa_conversation` → `sa_calls` → `sa_result` 逐层读取，也可以使用搜索、事件上下文和覆盖报告。结果中会提供下一步可调用的 `tool` 与 `arguments`。
 
-## 文档与验证
+想固定调查范围，可将启动参数改为 `mcp --manifest PATH`。完整说明见 [MCP 文档](docs/MCP.md)，另提供 [Windows npm 配置](examples/mcp-config.npm.windows.json)、[Linux/macOS npm 配置](examples/mcp-config.npm.json) 和 [独立二进制配置](examples/mcp-config.json)。
 
-- [代码目录与开发说明](docs/DEVELOPMENT.md)
-- [CLI 参数、用法与当前边界](docs/CLI.md)
+## 长记录、原文与缓存
+
+默认每次返回最多 **16000 个 JSON 字符**、列表最多 **50 项**。更多内容通过结果中的续读动作获取，续读时使用哈希校验检测证据是否变化。确实需要一次完整返回时：
+
+```sh
+sa result -s codex:UUID --call CALL_ID --view raw --budget 0
+```
+
+完整读取仍以原始历史实际保存的内容为准。源记录中已有的截断、缺失和压缩边界会保留或在 `coverage` 中说明。Claude Code 子 Agent sidecar 当前列入覆盖清单，尚待自动展开。
+
+缓存只保存精简元数据目录。默认磁盘上限 **128 MiB**、内存编码目录上限 **16 MiB**，最多 **256 条**、闲置 **7 天**过期；解析与查询结果另有临时内存开销。
+
+```sh
+sa cache status
+sa cache prune
+sa cache clear
+```
+
+清理仅处理本工具管理的缓存文件。`--cache off` 可禁用查询缓存，`--profile` 可查看加载诊断。
+
+## 按需求查命令
+
+| 我想…… | CLI 命令 | MCP 工具 |
+| --- | --- | --- |
+| 确认选中了哪些会话 | `sessions` | `sa_sessions` |
+| 看用户与 Agent 的对话 | `conversation` | `sa_conversation` |
+| 看回复背后的操作 | `calls` | `sa_calls` |
+| 核对工具的原始结果 | `result` | `sa_result` |
+| 读取原始消息 | `message` | `sa_message` |
+| 搜索命令、报错或输出 | `search` | `sa_search` |
+| 快速了解一轮工作 | `overview` | `sa_overview` |
+| 看某条事件的前后经过 | `context` | `sa_context` |
+| 检查记录范围和缺失来源 | `coverage` | `sa_coverage` |
+| 查看结构化文件操作 | `files` | `sa_files` |
+| 复用一组会话 | `import` | `sa_import` |
+| 检查或清理缓存 | `cache status/prune/clear` | `sa_cache_status/prune/clear` |
+
+## 文档与开发
+
+- [CLI 详细参数、来源位置和兼容范围](docs/CLI.md)
 - [MCP 接入与调用约定](docs/MCP.md)
-- [MCP 客户端配置模板](examples/mcp-config.json)
+- [代码目录、构建与开发说明](docs/DEVELOPMENT.md)
+
+源码构建需要 **Go 1.25+**；以 Windows PowerShell 为例：
 
 ```powershell
+$env:CGO_ENABLED = '0'
+go build -trimpath -o bin/sa.exe ./cmd/sa
 go test ./...
 go vet ./...
 ```
+
+独立二进制运行时无需 Node。维护者可用 `npm run build`、`npm test` 和 `npm pack --pack-destination dist` 构建并验证 npm 包。

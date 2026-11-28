@@ -1,158 +1,208 @@
-# Session Archaeologist
+﻿# Session Archaeologist
 
-**From conversation to execution evidence.**
+**Let your AI look up what it actually did.**
 
-[中文](README.md) | English
+[中文](README.md) | English · [npm](https://www.npmjs.com/package/session-archaeologist)
 
-Session Archaeologist is a local session-history tool for people and AI agents. It reads original **OpenCode, Codex, and Claude Code** records to retrieve commands, tool arguments, execution results, and decision context still retained in history before context compaction.
+How did we solve that problem last time? Which command worked? What failed? Where is the tool output from before context compaction?
 
-Start with the direct user–assistant conversation, inspect calls behind a selected reply, then read individual original results as needed. The CLI and stdio MCP server share one query engine, packaged as a standalone Go binary for Windows.
+**Session Archaeologist makes local OpenCode, Codex, and Claude Code histories queryable and traceable.** Inspect them directly in your terminal, or connect through MCP so your working agent can consult earlier sessions as needed.
 
-## Features
-
-- **Multiple providers and sessions:** query several sessions together, including mixed providers.
-- **Progressive inspection:** conversation → calls associated with a reply or user request → original inputs and results.
-- **Search and navigation:** keywords, regular expressions, tool names, paths, status filters, and neighboring events.
-- **Execution overviews:** per-request tool counts, recorded errors, exit codes, and structured file operations.
-- **Source references:** session IDs, original messages, and SQLite or JSONL source locations.
-- **Resumable large results:** character budgets, pagination, and hash-checked continuation reads.
-- **MCP integration:** 14 tools with native follow-up tool actions.
-- **Bounded caching:** compact metadata catalogues, on-demand body reads, capacity eviction, and expiry.
-
-The tool preserves original history and requires no separate database, indexing service, or model API. Commands found in history are treated as evidence.
-
-## Build
-
-Requires **Go 1.25 or later**. The first build downloads dependencies.
-
-```powershell
-$env:CGO_ENABLED = '0'
-go build -trimpath -o bin/sa.exe ./cmd/sa
+```text
+User–assistant conversation  →  Calls behind a reply  →  Original inputs and results
+     Understand the work          Locate the action          Check the evidence
 ```
 
-After building, only `sa.exe` is needed at runtime. Go, Node, Python, and the original agent CLIs are not required.
+Start with a few exchanges and drill down to the commands and results that matter. Long sessions can be read in manageable pieces.
 
-## Quick start
+## When would you use it?
 
-Replace `SESSION_ID`, `UUID`, and paths with actual values. Pass familiar resume commands directly, or select sessions with `-s`:
+- **Resume earlier work:** recover the investigation and implementation process after switching windows, changing agents, or going through context compaction.
+- **Find a working approach:** locate earlier commands, configuration changes, and edits, then check their actual results.
+- **Review failed attempts:** search errors and inspect surrounding events to understand what was tried and where it went wrong.
+- **Connect work across sessions:** investigate several agents' histories together to support work summaries, handoffs, and later decisions with original records.
 
-```powershell
-.\bin\sa.exe sessions "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID"
-.\bin\sa.exe conversation "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID" --limit 20
-.\bin\sa.exe conversation -s codex:UUID -s claude:UUID
+For example, after connecting MCP, ask your agent:
+
+> Review this Codex session. Start with the user–assistant conversation, locate the final approach, and inspect earlier tool calls as needed. List key commands, failed attempts, and validation results, with source references.
+
+The tool retrieves records; the agent interprets and summarizes them. The query tool itself needs no model API.
+
+## Why use it?
+
+| Feature | What you get |
+| --- | --- |
+| **Conversation first, details on demand** | Understand requirements and conclusions before pulling tool details into context. |
+| **Original evidence** | Check actual arguments, outputs, errors, and exit codes to establish what happened. |
+| **Three providers in one query** | Select OpenCode, Codex, and Claude Code sessions together when work spans several agents. |
+| **Built for agents** | 14 MCP tools with source locations and follow-up actions for continued investigation. |
+| **Local reads, preserved history** | Read original databases or JSONL files without uploading history or deploying an extra service. |
+| **On-demand loading and bounded caching** | Read complete bodies when needed; reclaim metadata caches through capacity limits, expiry, and manual cleanup. |
+| **Ready to run after installation** | The npm package bundles six platform builds; no Go toolchain or original agent CLI is needed. |
+
+## Install with one command
+
+Requires **Node.js 20 or later**. Supports **Windows, Linux, and macOS on x64 / arm64**.
+
+```sh
+npm install -g session-archaeologist
+sa --help
 ```
 
-Session order follows selection order, with duplicate selections removed. Each item retains its session identity; investigators establish cross-session relationships from evidence.
+`sa` and `session-archaeologist` are two command names for the same tool. Native binaries are included in the package, with no separate binary download during installation.
 
-Copy a reply entry's `id`, or a user message ID, from the conversation to inspect calls:
+**npm installation installs the commands; this version does not automatically register with MCP clients.** Terminal queries are ready immediately. To let an agent use the tools, complete the MCP setup below.
 
-```powershell
-.\bin\sa.exe calls -s codex:UUID --reply REPLY_ID
-.\bin\sa.exe calls -s codex:UUID --user USER_MESSAGE_ID
-.\bin\sa.exe result -s codex:UUID --call CALL_ID --view output
-.\bin\sa.exe result -s codex:UUID --call CALL_ID --view raw --budget 0
+## Try it: inspect an earlier session
+
+### 1. Give it your session's resume command
+
+Quote the resume command you already have and pass it as a query argument:
+
+```sh
+sa conversation "codex resume UUID"
+sa conversation "claude --resume UUID"
+sa conversation "opencode -s ses_SESSION_ID"
 ```
 
-`--user` covers the entire request, including calls without a subsequent reply. Use `calls --all` for every call. Call lists show input previews by default. `result` defaults to original records; `--view input` or `output` focuses the read.
+Replace `UUID` and `ses_SESSION_ID` with actual session IDs. Resume commands identify the history to read; the tool reads the underlying records directly.
 
-```powershell
-.\bin\sa.exe search -s codex:UUID --in output --query 'error'
-.\bin\sa.exe overview -s codex:UUID
-.\bin\sa.exe context -s codex:UUID --at CALL_ID --before 3 --after 3
-.\bin\sa.exe coverage -s codex:UUID
+The first view contains direct user–assistant dialogue and compaction markers. Tool output is available for the next step. Results are JSON, suitable for scripts and agents.
+
+### 2. Find a reply and inspect the calls behind it
+
+Copy a reply entry's `id` from the conversation, then a call's `id` from the call list:
+
+```sh
+sa calls -s codex:UUID --reply REPLY_ID
+sa result -s codex:UUID --call CALL_ID --view output
 ```
 
-## Import and reuse multiple sessions
+Follow a final answer back to the operations and tool results behind it. To inspect an entire user request, use `--user USER_MESSAGE_ID`; `--all` lists every call.
 
-`import` resolves and validates sources, then saves a JSON manifest containing session IDs and source paths:
+### 3. Search directly or start with an overview
 
-```powershell
-.\bin\sa.exe import "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID" --out sessions.json
-.\bin\sa.exe conversation --manifest sessions.json
-.\bin\sa.exe search --manifest sessions.json --in output --query 'error'
+```sh
+sa search -s codex:UUID --in output --query "error"
+sa overview -s codex:UUID
+sa context -s codex:UUID --at CALL_ID --before 3 --after 3
 ```
 
-You can also select native JSONL files directly:
+`overview` shows recorded execution facts for each request. `context` reveals events around a selected call or message.
 
-```powershell
-.\bin\sa.exe import --source 'D:\histories\codex.jsonl' --source 'D:\histories\claude.jsonl' --out sessions.json
+## Investigate several sessions together
+
+Mix several providers in one query. These three resume commands select three histories:
+
+```sh
+sa conversation "opencode -s ses_SESSION_ID" "codex resume UUID" "claude --resume UUID"
 ```
 
-Manifests store references; original history stays in place. Both `--manifest` and `--source` are repeatable.
+Save a frequently used selection as a manifest:
 
-## Connect through MCP
+```sh
+sa import "codex resume UUID" "claude --resume UUID" --out sessions.json
+sa conversation --manifest sessions.json
+sa search --manifest sessions.json --in output --query "error"
+```
 
-Add this configuration to a client supporting stdio MCP, replacing the binary path:
+Manifests store session and source-path references; original history stays in place. You can also select native Codex / Claude Code JSONL files with `--source PATH`.
+
+## Let your agent investigate: MCP setup
+
+After global npm installation, add a **stdio** service through your client's MCP configuration. These examples use the `mcpServers` JSON structure; configuration locations and formats depend on the client.
+
+**Windows:**
 
 ```json
 {
   "mcpServers": {
     "session-archaeologist": {
-      "command": "D:\\tools\\sa.exe",
+      "command": "cmd",
+      "args": ["/c", "sa", "mcp"]
+    }
+  }
+}
+```
+
+**Linux / macOS:**
+
+```json
+{
+  "mcpServers": {
+    "session-archaeologist": {
+      "command": "sa",
       "args": ["mcp"]
     }
   }
 }
 ```
 
-To preselect sessions, use args `["mcp", "--manifest", "D:\\histories\\sessions.json"]`. Agents can also pass several complete resume commands or session selectors in the `sessions` array of tool arguments.
+The client process must have Node and global npm commands on its PATH. For a standalone binary, configure its absolute path directly with args `["mcp"]`.
 
-Recommended sequence: `sa_sessions` → `sa_conversation` → `sa_calls` → `sa_result`. Returned continuation actions contain `tool` and `arguments`, ready for the next call. Each call uses its explicit selection or the server's startup defaults.
+Reload the client's MCP connection, then ask the agent to call `sa_sessions` or `sa_conversation` with the sessions to investigate. For example, arguments to `sa_conversation`:
 
-See the [MCP guide, in Chinese](docs/MCP.md) and the [client configuration template](examples/mcp-config.json).
-
-## Commands and tools
-
-| CLI | MCP | Purpose |
-| --- | --- | --- |
-| `sessions` | `sa_sessions` | Session metadata, record counts, and unassigned calls |
-| `conversation` | `sa_conversation` | Direct dialogue and compaction markers |
-| `calls` | `sa_calls` | Calls scoped by reply, user request, or all calls |
-| `result` | `sa_result` | Original tool call and linked results |
-| `message` | `sa_message` | Original message record |
-| `search` | `sa_search` | Search messages and tool inputs or outputs |
-| `overview` | `sa_overview` | Recorded execution facts for each request |
-| `context` | `sa_context` | Events surrounding an anchor |
-| `coverage` | `sa_coverage` | Source boundaries, compaction, and related resources |
-| `files` | `sa_files` | File operations from structured records |
-| `import` | `sa_import` | Validate sources and return a manifest; CLI supports saving with `--out` |
-| `cache status/prune/clear` | `sa_cache_status/prune/clear` | Inspect, prune, or clear the cache |
-
-## Sources and coverage
-
-| Provider | Default location | Override |
-| --- | --- | --- |
-| OpenCode | `%USERPROFILE%\.local\share\opencode\opencode.db`; honors `XDG_DATA_HOME` | `--db PATH` |
-| Codex | `sessions` and `archived_sessions` under `CODEX_HOME` or `%USERPROFILE%\.codex` | `--codex-home PATH` |
-| Claude Code | `projects` under `CLAUDE_CONFIG_DIR` or `%USERPROFILE%\.claude` | `--claude-home PATH` |
-
-OpenCode currently supports the `session_v2`, `session_message`, and `session_part` formats. Codex and Claude Code use native JSONL files. Select files with `--source`, or override an already selected source path with `--source-map provider:UUID=PATH`.
-
-Evidence is limited to what the original records retain. Existing truncation, missing records, and compaction boundaries are preserved or reported in coverage. Claude Code subagent sidecars are currently listed in coverage and await automatic expansion. File-operation extraction uses structured tool arguments; actual changes made by arbitrary shell scripts require inspecting their results.
-
-## Output and cache
-
-Data output is JSON with `schema_version: "0.2"`. Defaults are **16000 JSON characters** per response and **50 items** per list page. `--budget 0` requests unlimited output; `--limit 0` requests all items that fit the budget. Follow returned continuation actions for more content. Restart the read if evidence hashes change.
-
-The cache stores compact metadata catalogues; complete tool bodies are read from their sources on demand. Defaults: **128 MiB** disk, **16 MiB** encoded in-memory catalogues, **8 MiB** decoded per entry, **256 entries**, and **7 days** of idle expiry. These are cache limits; parsing and query results also require temporary memory.
-
-```powershell
-.\bin\sa.exe cache status
-.\bin\sa.exe cache prune
-.\bin\sa.exe cache clear
-.\bin\sa.exe conversation -s codex:UUID --cache off --profile
+```json
+{
+  "sessions": ["codex resume UUID", "claude --resume UUID"],
+  "limit": 20
+}
 ```
 
-Cleanup operates only on cache files managed by this tool. A persistent MCP process reuses the bounded cache and serializes queries and cleanup to control peak memory.
+The agent can follow `sa_conversation` → `sa_calls` → `sa_result`, or use search, surrounding events, and coverage reports. Results include follow-up `tool` and `arguments` values for continued reads.
 
-## Documentation and validation
+To preselect an investigation scope, start with `mcp --manifest PATH`. See the [MCP guide, in Chinese](docs/MCP.md), plus configuration examples for [Windows npm](examples/mcp-config.npm.windows.json), [Linux/macOS npm](examples/mcp-config.npm.json), and a [standalone binary](examples/mcp-config.json).
 
-- [Source layout and development guide](docs/DEVELOPMENT.md)
-- [CLI options, examples, and current limits — Chinese](docs/CLI.md)
+## Long records, original content, and caching
+
+Default responses contain up to **16000 JSON characters**, with up to **50 items** per list page. Follow returned actions for more content; continuation hashes detect changes to the evidence. When you need a complete response in one read:
+
+```sh
+sa result -s codex:UUID --call CALL_ID --view raw --budget 0
+```
+
+Complete reads are limited to what the original history retained. Existing truncation, missing records, and compaction boundaries are preserved or described in `coverage`. Claude Code subagent sidecars are currently listed in coverage and await automatic expansion.
+
+The cache stores compact metadata catalogues. Defaults are **128 MiB** of disk cache, **16 MiB** of encoded in-memory catalogues, **256 entries**, and **7 days** of idle expiry. Parsing and query results require additional temporary memory.
+
+```sh
+sa cache status
+sa cache prune
+sa cache clear
+```
+
+Cleanup affects only cache files managed by this tool. Use `--cache off` to disable query caching and `--profile` for loading diagnostics.
+
+## Find the command you need
+
+| I want to… | CLI command | MCP tool |
+| --- | --- | --- |
+| Confirm which sessions are selected | `sessions` | `sa_sessions` |
+| Read the user–assistant conversation | `conversation` | `sa_conversation` |
+| Inspect actions behind a reply | `calls` | `sa_calls` |
+| Check an original tool result | `result` | `sa_result` |
+| Read an original message | `message` | `sa_message` |
+| Search commands, errors, or outputs | `search` | `sa_search` |
+| Get an overview of a request | `overview` | `sa_overview` |
+| See events around an anchor | `context` | `sa_context` |
+| Check coverage and missing sources | `coverage` | `sa_coverage` |
+| Inspect structured file operations | `files` | `sa_files` |
+| Reuse a selection of sessions | `import` | `sa_import` |
+| Inspect or clean the cache | `cache status/prune/clear` | `sa_cache_status/prune/clear` |
+
+## Documentation and development
+
+- [Full CLI options, source locations, and compatibility — Chinese](docs/CLI.md)
 - [MCP setup and calling conventions — Chinese](docs/MCP.md)
-- [MCP client configuration template](examples/mcp-config.json)
+- [Source layout, builds, and development](docs/DEVELOPMENT.md)
+
+Source builds require **Go 1.25+**. For example, in Windows PowerShell:
 
 ```powershell
+$env:CGO_ENABLED = '0'
+go build -trimpath -o bin/sa.exe ./cmd/sa
 go test ./...
 go vet ./...
 ```
+
+Standalone binaries run without Node. Maintainers can build and validate the npm package with `npm run build`, `npm test`, and `npm pack --pack-destination dist`.

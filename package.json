@@ -1,0 +1,37 @@
+{
+  "name": "session-archaeologist",
+  "version": "0.1.0",
+  "description": "Inspect original OpenCode, Codex and Claude Code histories through CLI and stdio MCP",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/autorun886/Session-Archaeologist.git"
+  },
+  "homepage": "https://github.com/autorun886/Session-Archaeologist#readme",
+  "bugs": "https://github.com/autorun886/Session-Archaeologist/issues",
+  "keywords": ["mcp", "cli", "opencode", "codex", "claude-code", "session-history"],
+  "engines": {"node": ">=20"},
+  "os": ["win32", "linux", "darwin"],
+  "cpu": ["x64", "arm64"],
+  "bin": {
+    "sa": "npm/cli.cjs",
+    "session-archaeologist": "npm/cli.cjs"
+  },
+  "files": [
+    "npm/cli.cjs",
+    "npm/install.cjs",
+    "npm/prebuilds/",
+    "README.md",
+    "README.en.md",
+    "docs/CLI.md",
+    "docs/MCP.md",
+    "docs/DEVELOPMENT.md",
+    "examples/"
+  ],
+  "scripts": {
+    "install": "node npm/install.cjs",
+    "build": "node npm/build.cjs",
+    "test": "node --test npm/test/*.test.cjs",
+    "prepack": "npm run build"
+  }
+}

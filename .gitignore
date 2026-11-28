@@ -3,6 +3,10 @@
 /bin/
 /dist/
 /vendor/
+/node_modules/
+/npm/prebuilds/
+*.tgz
+npm-debug.log*
 
 # Go test and profiling output
 *.test

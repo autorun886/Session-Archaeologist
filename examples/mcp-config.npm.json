@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "session-archaeologist": {
+      "command": "sa",
+      "args": ["mcp"]
+    }
+  }
+}

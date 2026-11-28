@@ -20,11 +20,26 @@ internal/history/        Provider readers, source references and relationships
 internal/cache/          Bounded metadata cache and platform-specific locking
 docs/                    Usage and development documentation
 examples/                Client configuration examples
+npm/                     Node launcher, cross-platform package build and tests
+  prebuilds/             Generated native binaries, excluded from Git
 ```
 
 Tests live next to the implementation they exercise. The root directory holds
 module configuration and the bilingual README files. Build output in `bin/` and
 local validation artifacts in `.build/` are ignored by Git.
+
+The npm package has no runtime npm dependencies. Its prepack hook cross-compiles
+six binaries; installation uses the bundled binary without an install-time
+download. Node inherits the native process streams and forwards arguments and
+signals, keeping MCP stdout free of wrapper output. A local-only install hook sets
+Unix executable permissions when an archive was produced on Windows. The launcher
+also repairs permissions when install scripts were skipped and the file is writable.
+
+```powershell
+npm run build
+npm test
+npm pack --pack-destination dist
+```
 
 ## Build and verify
 
