@@ -22,7 +22,7 @@
     "npm/install.cjs",
     "npm/prebuilds/",
     "README.md",
-    "README.en.md",
+    "README.zh-CN.md",
     "docs/CLI.md",
     "docs/MCP.md",
     "docs/DEVELOPMENT.md",
