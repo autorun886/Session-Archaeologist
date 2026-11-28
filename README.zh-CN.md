@@ -35,7 +35,7 @@
 | **先对话，再深入** | 先理解需求与结论，感兴趣时再看工具细节，减少无关日志进入上下文。 |
 | **回到原始证据** | 查看实际参数、输出、错误和退出码，核对当时到底发生了什么。 |
 | **三种来源一起查** | OpenCode、Codex、Claude Code 会话可混合选择，方便复盘分散在不同 Agent 中的工作。 |
-| **适合 Agent 使用** | 14 个 MCP 工具，带来源定位与后续读取动作，方便持续追查。 |
+| **适合 Agent 使用** | 15 个 MCP 工具，带来源定位与后续读取动作，方便持续追查。 |
 | **本地读取，保留历史** | 无需上传历史或部署额外服务；工具直接读取原始数据库或 JSONL。 |
 | **按需加载，有界缓存** | 完整正文需要时才读，元数据缓存支持容量回收、过期及手动清理。 |
 | **安装即可运行** | npm 包内附带六个平台版本，无需安装 Go 或对应的 Agent CLI。 |
@@ -51,9 +51,31 @@ sa --help
 
 `sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
 
-**npm 安装只安装命令，当前版本尚未自动注册到 MCP 客户端。** 终端查询现在就能使用；让 Agent 调用时，再完成下面的 MCP 配置。
+**0.2.0 新增：** 会话发现、MCP 注册、环境诊断和版本信息。这些功能需要 0.2.0 构建；此前发布的 0.1.0 尚未包含。正式发布前，可用 `npm install -g ./dist/session-archaeologist-0.2.0.tgz` 安装本地打包版本。
+
+安装后，用命令显式注册到目标 MCP 客户端：
+
+```sh
+sa --version
+sa doctor --check-mcp
+sa mcp install --client codex
+```
+
+也支持 `--client claude` 和 `--client opencode`。默认安装到用户作用域；项目级使用 `--scope project --project PATH`。`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可卸载注册。修改前会备份已有配置，完成后重新加载客户端 MCP 连接。
+
+配置位置、格式与诊断行为详见 [0.2.0 上手说明](docs/ONBOARDING.md)。单独执行 npm 安装保持客户端配置原样。
 
 ## 先用一次：查看一个旧会话
+
+不记得 session ID？先查最近会话：
+
+```sh
+sa sessions --recent 20
+sa discover --provider codex --project PATH --recent 20
+sa discover --query "regression"
+```
+
+发现结果包含项目路径、短标题预览及可直接使用的读取动作，MCP 对应 `sa_discover`。标题查询基于有限预览；选定会话后，可用 `search` 搜索完整记录。
 
 ### 1. 把恢复会话的命令交给它
 
@@ -177,6 +199,7 @@ sa cache clear
 
 | 我想…… | CLI 命令 | MCP 工具 |
 | --- | --- | --- |
+| 不知道 ID，先找会话 | `discover` | `sa_discover` |
 | 确认选中了哪些会话 | `sessions` | `sa_sessions` |
 | 看用户与 Agent 的对话 | `conversation` | `sa_conversation` |
 | 看回复背后的操作 | `calls` | `sa_calls` |
@@ -192,6 +215,7 @@ sa cache clear
 
 ## 文档与开发
 
+- [0.2.0 上手、MCP 注册与环境诊断](docs/ONBOARDING.md)
 - [CLI 详细参数、来源位置和兼容范围](docs/CLI.md)
 - [MCP 接入与调用约定](docs/MCP.md)
 - [代码目录、构建与开发说明](docs/DEVELOPMENT.md)

@@ -18,12 +18,21 @@ func run(ctx context.Context, args []string, w io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if o.Version {
+		return writeJSON(w, versionInfo())
+	}
 	if o.Help || o.Command == "" {
 		_, err = io.WriteString(w, help)
 		return err
 	}
 	if o.Command == "mcp" {
+		if o.MCPCommand != "" {
+			return configureMCP(ctx, o, w)
+		}
 		return runMCP(ctx, o)
+	}
+	if o.Command == "doctor" {
+		return runDoctor(ctx, o, w)
 	}
 	return execute(ctx, o, w, nil)
 }
@@ -32,6 +41,9 @@ func run(ctx context.Context, args []string, w io.Writer) error {
 // a supplied manager is reused across requests, while nil creates a CLI cache.
 func execute(ctx context.Context, o options, w io.Writer, manager *cache.Manager) error {
 	var err error
+	if o.Command == "discover" || o.Command == "sessions" && len(o.Sessions) == 0 && len(o.Manifests) == 0 && len(o.SourceFiles) == 0 {
+		return discoverSessions(ctx, o, w)
+	}
 	if o.Command == "cache" {
 		manager, e := cache.New(o.CacheSettings.config())
 		if e != nil {

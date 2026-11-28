@@ -27,6 +27,9 @@ test('forwards CLI arguments, output and exit status', () => {
   const help = spawnSync(process.execPath, [launcher, '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /Session Archaeologist/);
+  const version = spawnSync(process.execPath, [launcher, '--version'], { encoding: 'utf8' });
+  assert.equal(version.status, 0, version.stderr);
+  assert.equal(JSON.parse(version.stdout).version, require('../../package.json').version);
   const invalid = spawnSync(process.execPath, [launcher, 'result', '--unknown', 'value'], { encoding: 'utf8' });
   assert.equal(invalid.status, 1);
   assert.equal(invalid.stdout, '');
@@ -78,7 +81,7 @@ test('stdio MCP survives the Node launcher and exits on EOF', { timeout: 15000 }
     assert.equal(init.result.serverInfo.name, 'session-archaeologist');
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const tools = await request(2, 'tools/list', {});
-    assert.equal(tools.result.tools.length, 14);
+    assert.equal(tools.result.tools.length, 15);
     const invalid = await request(3, 'tools/call', { name: 'sa_result', arguments: {} });
     assert.equal(invalid.result.isError, true);
     child.stdin.end();

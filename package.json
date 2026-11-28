@@ -1,6 +1,6 @@
 {
   "name": "session-archaeologist",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Inspect original OpenCode, Codex and Claude Code histories through CLI and stdio MCP",
   "license": "UNLICENSED",
   "repository": {
@@ -26,6 +26,7 @@
     "docs/CLI.md",
     "docs/MCP.md",
     "docs/DEVELOPMENT.md",
+    "docs/ONBOARDING.md",
     "examples/"
   ],
   "scripts": {

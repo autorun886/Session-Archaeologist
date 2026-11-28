@@ -18,7 +18,10 @@ import (
 
 func TestMCPWorkflow(t *testing.T) {
 	dir := t.TempDir()
-	source := filepath.Join(dir, "history.jsonl")
+	source := filepath.Join(dir, "codex", "sessions", "rollout-"+testCodexUUID+".jsonl")
+	if e := os.MkdirAll(filepath.Dir(source), 0755); e != nil {
+		t.Fatal(e)
+	}
 	text := strings.Repeat("原始对话", 5000)
 	records := []any{
 		map[string]any{"type": "session_meta", "payload": map[string]any{"id": testCodexUUID}},
@@ -35,7 +38,7 @@ func TestMCPWorkflow(t *testing.T) {
 		}
 	}
 	f.Close()
-	base, e := parse([]string{"mcp", "--source", source, "--cache-dir", filepath.Join(dir, "cache")})
+	base, e := parse([]string{"mcp", "--source", source, "--codex-home", filepath.Join(dir, "codex"), "--claude-home", filepath.Join(dir, "claude"), "--db", filepath.Join(dir, "absent.db"), "--cache-dir", filepath.Join(dir, "cache")})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -82,7 +85,7 @@ func TestMCPWorkflow(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(list.Tools) != 14 {
+	if len(list.Tools) != 15 {
 		t.Fatalf("tool count %d", len(list.Tools))
 	}
 	call := func(name string, args any, wantError bool) map[string]any {
@@ -112,6 +115,13 @@ func TestMCPWorkflow(t *testing.T) {
 		return data
 	}
 	call("sa_sessions", map[string]any{}, false)
+	discovered := call("sa_discover", map[string]any{"provider": "codex", "recent": 1}, false)
+	items := discovered["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("discovery: %v", discovered)
+	}
+	read := items[0].(map[string]any)["read"].(map[string]any)
+	call(read["tool"].(string), read["arguments"], false)
 	call("sa_result", map[string]any{}, true)
 	call("sa_conversation", map[string]any{"limit": -1}, true)
 	call("sa_conversation", map[string]any{"bogus": true}, true)

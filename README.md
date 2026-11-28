@@ -35,7 +35,7 @@ The tool retrieves records; the agent interprets and summarizes them. The query 
 | **Conversation first, details on demand** | Understand requirements and conclusions before pulling tool details into context. |
 | **Original evidence** | Check actual arguments, outputs, errors, and exit codes to establish what happened. |
 | **Three providers in one query** | Select OpenCode, Codex, and Claude Code sessions together when work spans several agents. |
-| **Built for agents** | 14 MCP tools with source locations and follow-up actions for continued investigation. |
+| **Built for agents** | 15 MCP tools with source locations and follow-up actions for continued investigation. |
 | **Local reads, preserved history** | Read original databases or JSONL files without uploading history or deploying an extra service. |
 | **On-demand loading and bounded caching** | Read complete bodies when needed; reclaim metadata caches through capacity limits, expiry, and manual cleanup. |
 | **Ready to run after installation** | The npm package bundles six platform builds; no Go toolchain or original agent CLI is needed. |
@@ -51,9 +51,31 @@ sa --help
 
 `sa` and `session-archaeologist` are two command names for the same tool. Native binaries are included in the package, with no separate binary download during installation.
 
-**npm installation installs the commands; this version does not automatically register with MCP clients.** Terminal queries are ready immediately. To let an agent use the tools, complete the MCP setup below.
+**New in 0.2.0:** session discovery, MCP registration, diagnostics, and version information. These additions require a 0.2.0 build; the previously published 0.1.0 does not include them. A locally packaged build can be installed with `npm install -g ./dist/session-archaeologist-0.2.0.tgz` before registry publication.
+
+Installation makes the commands available. Register MCP explicitly for your client:
+
+```sh
+sa --version
+sa doctor --check-mcp
+sa mcp install --client codex
+```
+
+Also supported: `--client claude` and `--client opencode`. Installation defaults to user scope; add `--scope project --project PATH` for a project. Use `--dry-run` to preview or `sa mcp uninstall --client codex` to remove the registration. Existing configuration is backed up before changes. Reload your client's MCP connection afterward.
+
+See the [0.2.0 onboarding guide, in Chinese](docs/ONBOARDING.md) for paths, configuration formats and diagnostic behavior. Registry installation alone keeps client configuration unchanged.
 
 ## Try it: inspect an earlier session
+
+If you do not remember the session ID, find it first:
+
+```sh
+sa sessions --recent 20
+sa discover --provider codex --project PATH --recent 20
+sa discover --query "regression"
+```
+
+Discovery returns recent sessions with project paths, short title previews and ready-to-use read actions. MCP exposes the same operation as `sa_discover`. Title search uses bounded previews; use `search` on selected sessions for full-record searches.
 
 ### 1. Give it your session's resume command
 
@@ -177,6 +199,7 @@ Cleanup affects only cache files managed by this tool. Use `--cache off` to disa
 
 | I want to… | CLI command | MCP tool |
 | --- | --- | --- |
+| Find sessions without knowing their IDs | `discover` | `sa_discover` |
 | Confirm which sessions are selected | `sessions` | `sa_sessions` |
 | Read the user–assistant conversation | `conversation` | `sa_conversation` |
 | Inspect actions behind a reply | `calls` | `sa_calls` |
@@ -192,6 +215,7 @@ Cleanup affects only cache files managed by this tool. Use `--cache off` to disa
 
 ## Documentation and development
 
+- [0.2.0 onboarding, MCP registration and diagnostics — Chinese](docs/ONBOARDING.md)
 - [Full CLI options, source locations, and compatibility — Chinese](docs/CLI.md)
 - [MCP setup and calling conventions — Chinese](docs/MCP.md)
 - [Source layout, builds, and development](docs/DEVELOPMENT.md)

@@ -5,6 +5,10 @@ cmd/sa/                  Executable entry, process signals, exit diagnostics
 internal/app/            CLI and MCP adapters, shared query execution
   app.go                 Public application entry
   cli_options.go         CLI parsing and option validation
+  discover.go            Session discovery responses and follow-up actions
+  doctor.go              Read-only diagnostics and optional stdio self-test
+  mcp_config.go          Client configuration registration, backup and removal
+  version.go             Build version, independent from response schema
   cli_sources.go         Source selection, manifest import and saving
   cli_cache.go           Cache configuration, management and profiling
   query.go               Request execution and source snapshot lifetime
@@ -60,3 +64,10 @@ Provider-specific parsing belongs in `internal/history`; cache ownership and
 eviction belong in `internal/cache`. Application code assembles query results and
 transport-specific continuation actions. Original source records remain the
 authority for evidence bodies.
+
+Release builds inject `package.json`'s version into `internal/app.Version` using
+Go linker flags. Direct source builds default to `dev`; the MCP implementation
+version uses the same value, while `schema_version` stays independent. Client
+configuration editing is tested against temporary fixtures rather than the
+developer's actual configurations. See [onboarding](ONBOARDING.md) for supported
+client formats, scope locations, and discovery preview limits.

@@ -13,14 +13,20 @@ import (
 const help = `Session Archaeologist — OpenCode / Codex / Claude Code history CLI
 
 Usage:
+  sa --version
+  sa doctor [--check-mcp]
+  sa sessions --recent 20 [--provider codex] [--project PATH]
+  sa mcp install|uninstall --client codex|claude|opencode [--scope user|project]
   sa <command> -s SESSION [-s SESSION ...] [options]
   sa conversation opencode -s SESSION opencode -s SESSION
   sa conversation "opencode -s SESSION" "opencode -s SESSION"
   sa conversation "codex resume UUID" "claude --resume UUID" "opencode -s SESSION"
 
 Commands:
+  discover       Find local sessions without knowing their IDs
+  doctor         Check sources, cache and MCP configuration; --check-mcp tests stdio
   mcp            Run the stdio MCP server (stdout is protocol-only)
-  sessions       Session metadata, record counts and unassigned calls
+  sessions       Discover sessions without IDs, or inspect selected session metadata
   conversation   User/assistant text and compaction markers (no tool output)
   calls          Calls before --reply, during --user, or all with --all
   result         Complete original tool part selected by --call CALL_ID
@@ -34,6 +40,16 @@ Commands:
   import         Resolve multiple sessions; save a reusable manifest with --out
 
 Options (accepted before or after the command):
+  -v, --version         Print binary version, schema version and build information
+  --provider NAME       Filter discovered sessions: opencode/codex/claude
+  --project PATH        Discovery project filter, or MCP project directory
+  --recent N            Keep N most recently modified discovered sessions
+  --client NAME         MCP target: codex/claude/opencode
+  --scope user|project  MCP configuration scope (default user)
+  --config PATH         Explicit MCP configuration path (install/uninstall/doctor)
+  --dry-run             Preview MCP install/uninstall without writing files
+  --opencode-format FMT auto/v1/v2; default auto preserves existing MCP shape
+  --check-mcp           Doctor: start this binary and test stdio MCP tools
   -s, --session ID       Repeat or supply comma-separated IDs
   --db PATH             OpenCode SQLite database (read-only)
   --codex-home PATH     Codex root (default CODEX_HOME or ~/.codex)
@@ -90,7 +106,10 @@ Resume command strings select original records; this CLI never executes them.
 `
 
 type options struct {
-	MCP bool
+	Version, DryRun, CheckMCP                                                bool
+	MCPCommand, Client, Scope, ConfigPath, Project, Provider, OpenCodeFormat string
+	Recent                                                                   int
+	MCP                                                                      bool
 	CacheSettings
 	SourceSettings
 	CacheCommand                                                          string
@@ -114,9 +133,21 @@ func defaultDB() string {
 }
 
 func parse(args []string) (options, error) {
-	o := options{CacheSettings: cacheDefaults(), SourceSettings: sourceDefaults(), DB: defaultDB(), Limit: 50, Before: 3, After: 3, Budget: 16000, Matches: 3}
+	o := options{CacheSettings: cacheDefaults(), SourceSettings: sourceDefaults(), DB: defaultDB(), Limit: 50, Before: 3, After: 3, Budget: 16000, Matches: 3, Scope: "user", OpenCodeFormat: "auto"}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if a == "--version" || a == "-v" {
+			o.Version = true
+			continue
+		}
+		if a == "--dry-run" {
+			o.DryRun = true
+			continue
+		}
+		if a == "--check-mcp" {
+			o.CheckMCP = true
+			continue
+		}
 		if strings.HasPrefix(strings.TrimSpace(a), "opencode ") || strings.HasPrefix(strings.TrimSpace(a), "codex ") || strings.HasPrefix(strings.TrimSpace(a), "claude ") {
 			fields := strings.Fields(a)
 			id, ok := selectionCommand(fields)
@@ -171,6 +202,10 @@ func parse(args []string) (options, error) {
 			continue
 		}
 		if !strings.HasPrefix(a, "-") {
+			if o.Command == "mcp" && o.MCPCommand == "" {
+				o.MCPCommand = a
+				continue
+			}
 			if o.Command == "cache" && o.CacheCommand == "" {
 				o.CacheCommand = a
 				continue
@@ -194,6 +229,24 @@ func parse(args []string) (options, error) {
 			val = args[i]
 		}
 		switch key {
+		case "--client":
+			o.Client = val
+		case "--scope":
+			o.Scope = val
+		case "--config":
+			o.ConfigPath = val
+		case "--project":
+			o.Project = val
+		case "--provider":
+			o.Provider = val
+		case "--opencode-format":
+			o.OpenCodeFormat = val
+		case "--recent":
+			n, e := strconv.Atoi(val)
+			if e != nil || n < 1 {
+				return o, fmt.Errorf("--recent requires a positive integer")
+			}
+			o.Recent = n
 		case "-s", "--session":
 			o.Sessions = append(o.Sessions, strings.Split(val, ",")...)
 		case "--db":
@@ -306,6 +359,32 @@ func parse(args []string) (options, error) {
 		}
 	}
 	o.Sessions = ids
+	if o.Command == "discover" && (len(o.Sessions) > 0 || len(o.SourceFiles) > 0 || len(o.Manifests) > 0) {
+		return o, fmt.Errorf("discover searches configured source roots; use sessions for explicit IDs, --source or --manifest")
+	}
+	if o.Recent > 0 && o.Command != "discover" && o.Command != "sessions" {
+		return o, fmt.Errorf("--recent applies to sessions/discover")
+	}
+	if o.Provider != "" && o.Command != "discover" && o.Command != "sessions" {
+		return o, fmt.Errorf("--provider applies to sessions/discover")
+	}
+	if o.Client != "" || o.ConfigPath != "" || o.DryRun {
+		if o.Command != "doctor" && !(o.Command == "mcp" && o.MCPCommand != "") {
+			return o, fmt.Errorf("--client/--config/--dry-run require doctor or mcp install/uninstall")
+		}
+	}
+	if o.CheckMCP && o.Command != "doctor" {
+		return o, fmt.Errorf("--check-mcp applies to doctor")
+	}
+	if o.Command == "doctor" && o.ConfigPath != "" && o.Client == "" {
+		return o, fmt.Errorf("doctor --config requires --client to select its configuration format")
+	}
+	if o.DryRun && o.Command != "mcp" {
+		return o, fmt.Errorf("--dry-run applies to mcp install/uninstall")
+	}
+	if o.Command == "sessions" && len(o.Sessions) > 0 && (o.Provider != "" || o.Project != "" || o.Query != "" || o.Recent > 0) {
+		return o, fmt.Errorf("discovery filters require sessions without explicit IDs; use discover to find sessions")
+	}
 	if o.Out != "" && o.Command != "import" {
 		return o, fmt.Errorf("--out applies to import")
 	}

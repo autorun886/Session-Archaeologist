@@ -9,9 +9,9 @@ import (
 )
 
 var mcpBoolFields = strings.Fields("all regex case_sensitive call_ids full_input failed")
-var mcpIntFields = strings.Fields("offset limit start length before after budget item_start matches match_offset response_start")
+var mcpIntFields = strings.Fields("offset limit start length before after budget item_start matches match_offset response_start recent")
 var mcpArrayFields = strings.Fields("sessions source manifest source_map")
-var mcpStringFields = strings.Fields("db codex_home claude_home reply user call message query tool type path status in view at expect_hash response_hash item_hash")
+var mcpStringFields = strings.Fields("db codex_home claude_home reply user call message query tool type path status in view at expect_hash response_hash item_hash provider project")
 
 func containsField(fields []string, key string) bool {
 	for _, f := range fields {
@@ -71,10 +71,17 @@ func mcpInputSchema(command string) map[string]any {
 	properties["source_map"].(map[string]any)["description"] = "Explicit native source overrides: provider:UUID=absolute-path. Returned continuations preserve resolved files."
 	properties["budget"].(map[string]any)["description"] = "JSON character budget, default 16000; 0 unlimited; positive values at least 2048."
 	properties["limit"].(map[string]any)["description"] = "Page size, default 50; 0 all within budget."
+	properties["provider"].(map[string]any)["enum"] = []string{"opencode", "codex", "claude"}
+	properties["provider"].(map[string]any)["description"] = "Discover only this provider; omitted searches all configured roots."
+	properties["project"].(map[string]any)["description"] = "Exact project directory or its descendants; omitted includes all projects."
+	properties["recent"].(map[string]any)["description"] = "Keep N newest discovered sessions before pagination; omitted retains all matches."
+	properties["recent"].(map[string]any)["minimum"] = 1
 	properties["view"].(map[string]any)["enum"] = []string{"raw", "input", "output", "search", "input-text"}
 	properties["in"].(map[string]any)["enum"] = []string{"all", "input", "output"}
 	allowed := " db codex_home claude_home sessions source manifest source_map offset limit budget response_start response_hash "
 	switch command {
+	case "discover", "sessions":
+		allowed += " provider project query recent "
 	case "conversation":
 		allowed += " call_ids item_start item_hash "
 	case "calls":
@@ -92,6 +99,11 @@ func mcpInputSchema(command string) map[string]any {
 	}
 	for key := range properties {
 		if !strings.Contains(allowed, " "+key+" ") {
+			delete(properties, key)
+		}
+	}
+	if command == "discover" {
+		for _, key := range []string{"sessions", "source", "manifest", "source_map"} {
 			delete(properties, key)
 		}
 	}
@@ -117,6 +129,11 @@ func mcpCallArgs(base options, command string, raw json.RawMessage) ([]string, e
 	// Reuse CLI validation and defaults; never invoke a subprocess or shell.
 	base.Command = command
 	base.MCP = false
+	if command == "discover" {
+		base.Sessions = nil
+		base.SourceFiles = nil
+		base.Manifests = nil
+	}
 	args := cliArguments(base)
 	explicitSelection := false
 	for _, key := range []string{"sessions", "source", "manifest"} {

@@ -34,6 +34,16 @@ func cliArguments(o options) []string {
 	}
 	db, _ := filepath.Abs(o.DB)
 	a := []string{o.Command, "--db", db}
+	if o.Command == "discover" || o.Command == "sessions" {
+		for _, kv := range [][2]string{{"--provider", o.Provider}, {"--project", o.Project}} {
+			if kv[1] != "" {
+				a = append(a, kv[0], kv[1])
+			}
+		}
+		if o.Recent > 0 {
+			a = append(a, "--recent", strconv.Itoa(o.Recent))
+		}
+	}
 	if o.Command == "cache" && o.CacheCommand != "" {
 		a = append(a, o.CacheCommand)
 	}

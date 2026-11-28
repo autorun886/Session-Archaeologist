@@ -85,7 +85,7 @@ func writeResponse(w io.Writer, payload any, o options, sessions []history.Sessi
 		return errEvidenceChanged
 	}
 	m["schema_version"] = schemaVersion
-	if o.Command != "coverage" && o.Command != "cache" {
+	if o.Command != "coverage" && o.Command != "cache" && o.Command != "discover" {
 		linked, truncated, external, blobs := 0, 0, 0, 0
 		evaluated := len(sessions) > 0
 		for _, s := range sessions {
