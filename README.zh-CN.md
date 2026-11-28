@@ -1,42 +1,57 @@
 # Session Archaeologist
 
-**让 AI 查回它做过的事。**
+**让 Agent 接着之前的工作做，按需查历史，节省上下文。**
 
 中文 | [English](README.md) · [npm](https://www.npmjs.com/package/session-archaeologist)
 
-上次那个问题是怎么解决的？运行过什么命令？哪次尝试失败了？上下文压缩后，关键工具输出还在哪里？
+上次改了什么？为什么选这个方案？换了 Agent、开了新窗口，之前的工作还能接着做吗？
 
-**Session Archaeologist 将 18 种编程 Agent 的本地历史变成可查询、可追溯的记录。** 覆盖 OpenCode、Codex、Claude Code、Cursor、Copilot CLI、Gemini CLI、Grok Build，以及 Kimi、Hermes、Pi、OpenClaw 等。你可以在终端查询，也可以通过 MCP 让 Agent 按需查阅。各格式的实际支持深度见[完整矩阵](docs/PROVIDERS.md)。
+**Session Archaeologist 让 Agent 按需查阅之前的工作。** 通过 MCP 接入 Agent，或直接使用 CLI，查询 18 种编程 Agent 的本地历史，包括 OpenCode、Codex、Claude Code、Cursor、Copilot CLI、Gemini CLI、Grok Build，以及 Kimi、Hermes、Pi、OpenClaw 等。支持格式和可读取内容见[完整矩阵](docs/PROVIDERS.md)。
 
 ```text
-用户与 Agent 的对话  →  某次回复前的工具调用  →  原始参数与结果
-      先了解经过              再定位操作              最后核对证据
+找到相关会话 → 先读人机对话 → 展开某一段的工具调用 → 按需读取具体结果
 ```
 
-从几句对话开始，逐层找到真正需要的命令和结果。长会话也可以分段读取。
+先通过对话了解做过什么，需要细节时，再查看某次修改、某条命令或某段输出。无关历史和大段工具返回留在历史文件中，为当前任务留出更多上下文。
 
 ## 什么时候用它？
 
-- **接着做之前的工作**：换了窗口、换了 Agent，或经历多轮上下文压缩后，查回先前的调查与实现过程。
-- **找回有效做法**：定位曾经成功的命令、配置和修改步骤，核对当时实际返回的结果。
-- **复盘失败尝试**：搜索报错，查看前后事件，了解试过哪些方法、哪里出了问题。
-- **跨会话整理经验**：同时读取多个 Agent 的会话，为工作总结、交接说明和后续决策提供原始依据。
+- **继续之前的任务**：换窗口、换 Agent，或经历上下文压缩后，找回之前的决定和未完成的工作。
+- **解释某次修改**：查回一个功能或配置变更背后的讨论、代码修改和测试。
+- **复用已有做法**：找回有效的命令、方案，以及得出方案前的尝试过程。
+- **串起多个会话**：把分散在不同 Agent 中的相关工作联系起来，用于总结、交接或后续开发。
 
-例如，接入 MCP 后，你可以让 Agent：
+## 一个例子：这个控件的缓存机制，上次改了什么？
 
-> 帮我回顾这个 Codex 会话。先看用户和助手的对话，找到最终方案，再按需查看之前的工具调用。列出关键命令、失败尝试和验证结果，并附上来源。
+你正在 `/work/dashboard` 项目中开发，直接问 Agent：
 
-工具负责取回记录，Agent 负责理解和总结；查询工具本身无需模型 API。
+> 这个控件的 cache 机制你上次改了什么？为什么这么改？
+
+接入 MCP 后，Agent 可以这样查：
+
+```text
+你提出关于缓存修改的问题
+  → Agent 通过 sa_discover 查询 /work/dashboard 目录下的会话
+  → sa_conversation 读取用户和 Agent 的聊天记录
+  → 找到讨论这个控件缓存机制的那一段
+  → sa_calls 展开该轮请求或某次回复相关的工具调用
+  → 需要细节时，用 sa_result 读取选定的修改内容或测试输出
+  → Agent 说明改了什么、为什么改，以及相关测试情况
+```
+
+第一层只读取讨论和结论，足够回答就停在这里。如果你继续问“过期逻辑具体怎么改的”“当时跑了哪些测试”，Agent 再深入相应调用和结果。整段历史无需一次性塞进当前上下文。
+
+同样的流程也适用于查设计决策、找回构建修复方法、回顾部署步骤，或把工作交给另一个 Agent。工具负责读取历史，Agent 决定读哪些内容、如何理解和使用；查询工具本身无需模型 API。
 
 ## 它有什么优势？
 
 | 特点 | 对你有什么用 |
 | --- | --- |
-| **先对话，再深入** | 先理解需求与结论，感兴趣时再看工具细节，减少无关日志进入上下文。 |
-| **回到原始证据** | 查看实际参数、输出、错误和退出码，核对当时到底发生了什么。 |
-| **18 种来源一起查** | Cursor 桌面记录与多种编码 CLI 历史可混合选择，方便复盘分散在不同 Agent 中的工作。 |
-| **适合 Agent 使用** | 15 个 MCP 工具，带来源定位与后续读取动作，方便持续追查。 |
-| **本地读取，保留历史** | 无需上传历史或部署额外服务；工具直接读取原始数据库或 JSONL。 |
+| **节省上下文开支** | 先读相关对话，需要时才展开单次调用和输出，减少无关日志占用。 |
+| **随时深入细节** | 从一段讨论继续查看背后的修改、命令、参数和返回结果。 |
+| **18 种来源一起查** | 串起分散在不同 Agent 和会话中的工作。 |
+| **适合 Agent 使用** | 15 个 MCP 工具，带后续读取动作、分页和可调整的返回预算。 |
+| **本地读取，保留历史** | 无需上传历史或部署额外服务，直接读取本地数据库或 JSONL。 |
 | **按需加载，有界缓存** | 完整正文需要时才读，元数据缓存支持容量回收、过期及手动清理。 |
 | **安装即可运行** | npm 包内附带六个平台版本，无需安装 Go 或对应的 Agent CLI。 |
 
@@ -51,7 +66,7 @@ sa --help
 
 `sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
 
-**0.4.0 开发版：** 已覆盖 CC Switch 的 17 类会话来源，加上 Cursor 共 18 类；支持 17 种客户端的 MCP 注册。部分格式仅保存展示对话，具体证据范围见[支持矩阵](docs/PROVIDERS.md)。新适配需使用 0.4.0 构建：`npm install -g ./dist/session-archaeologist-0.4.0.tgz`。从 npm 仓库安装会取得已发布版本，请用 `sa --version` 核对。
+**0.4.0 开发版：** 已覆盖 CC Switch 的 17 类会话来源，加上 Cursor 共 18 类；支持 17 种客户端的 MCP 注册。部分格式仅保存展示对话，具体可读内容见[支持矩阵](docs/PROVIDERS.md)。新适配需使用 0.4.0 构建：`npm install -g ./dist/session-archaeologist-0.4.0.tgz`。从 npm 仓库安装会取得已发布版本，请用 `sa --version` 核对。
 
 安装后，用命令显式注册到目标 MCP 客户端：
 
@@ -174,7 +189,7 @@ sa search --manifest sessions.json --in output --query "error"
 
 客户端进程的 PATH 需要包含 Node 和全局 npm 命令。若使用独立二进制，则直接配置程序的绝对路径，args 为 `["mcp"]`。
 
-重新加载客户端的 MCP 服务后，让 Agent 调用 `sa_sessions` 或 `sa_conversation`，并传入你要调查的会话。例如，`sa_conversation` 的参数：
+重新加载客户端的 MCP 服务后，让 Agent 调用 `sa_sessions` 或 `sa_conversation`，并传入你要查阅的会话。例如，`sa_conversation` 的参数：
 
 ```json
 {
@@ -185,11 +200,11 @@ sa search --manifest sessions.json --in output --query "error"
 
 Agent 可以按 `sa_conversation` → `sa_calls` → `sa_result` 逐层读取，也可以使用搜索、事件上下文和覆盖报告。结果中会提供下一步可调用的 `tool` 与 `arguments`。
 
-想固定调查范围，可将启动参数改为 `mcp --manifest PATH`。完整说明见 [MCP 文档](docs/MCP.md)，另提供 [Windows npm 配置](examples/mcp-config.npm.windows.json)、[Linux/macOS npm 配置](examples/mcp-config.npm.json) 和 [独立二进制配置](examples/mcp-config.json)。
+想预选一组会话，可将启动参数改为 `mcp --manifest PATH`。完整说明见 [MCP 文档](docs/MCP.md)，另提供 [Windows npm 配置](examples/mcp-config.npm.windows.json)、[Linux/macOS npm 配置](examples/mcp-config.npm.json) 和 [独立二进制配置](examples/mcp-config.json)。
 
 ## 长记录、原文与缓存
 
-默认每次返回最多 **16000 个 JSON 字符**、列表最多 **50 项**。更多内容通过结果中的续读动作获取，续读时使用哈希校验检测证据是否变化。确实需要一次完整返回时：
+默认每次返回最多 **16000 个 JSON 字符**、列表最多 **50 项**。更多内容通过结果中的续读动作获取，续读时使用哈希校验检测源内容是否变化。确实需要一次完整返回时：
 
 ```sh
 sa result -s codex:UUID --call CALL_ID --view raw --budget 0
@@ -215,7 +230,7 @@ sa cache clear
 | 确认选中了哪些会话 | `sessions` | `sa_sessions` |
 | 看用户与 Agent 的对话 | `conversation` | `sa_conversation` |
 | 看回复背后的操作 | `calls` | `sa_calls` |
-| 核对工具的原始结果 | `result` | `sa_result` |
+| 读取工具返回结果 | `result` | `sa_result` |
 | 读取原始消息 | `message` | `sa_message` |
 | 搜索命令、报错或输出 | `search` | `sa_search` |
 | 快速了解一轮工作 | `overview` | `sa_overview` |
