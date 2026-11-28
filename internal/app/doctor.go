@@ -40,7 +40,7 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 	for _, source := range []struct {
 		name, path string
 		database   bool
-	}{{"opencode", o.DB, true}, {"codex", filepath.Join(o.CodexHome, "sessions"), false}, {"codex_archived", filepath.Join(o.CodexHome, "archived_sessions"), false}, {"claude", filepath.Join(o.ClaudeHome, "projects"), false}} {
+	}{{"opencode", o.DB, true}, {"codex", filepath.Join(o.CodexHome, "sessions"), false}, {"codex_archived", filepath.Join(o.CodexHome, "archived_sessions"), false}, {"claude", filepath.Join(o.ClaudeHome, "projects"), false}, {"cursor", o.CursorHome, false}, {"copilot", filepath.Join(o.CopilotHome, "session-state"), false}, {"gemini", filepath.Join(o.GeminiHome, "tmp"), false}, {"grok", filepath.Join(o.GrokHome, "sessions"), false}} {
 		if e = ctx.Err(); e != nil {
 			return e
 		}
@@ -53,7 +53,9 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 			add(source.name, "error", source.path, e.Error(), "Check filesystem read permissions.")
 			continue
 		}
-		if source.database {
+		if source.name == "cursor" && info.Mode().IsRegular() {
+			e = history.ProbeCursor(ctx, source.path)
+		} else if source.database {
 			if !info.Mode().IsRegular() {
 				e = fmt.Errorf("expected a regular SQLite database")
 			} else {
@@ -89,7 +91,7 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 	} else {
 		add("cache", "ok", o.CacheDir, fmt.Sprintf("%d entries, %d disk bytes; initialized=%t; query cache=%s", status.Entries, status.DiskBytes, status.Initialized, o.CacheMode), "")
 	}
-	clients := []string{"codex", "claude", "opencode"}
+	clients := []string{"codex", "claude", "opencode", "cursor", "copilot", "gemini", "grok"}
 	if o.Client != "" {
 		clients = []string{o.Client}
 	}
@@ -98,7 +100,8 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 		c.Client = client
 		path, e := configTarget(c)
 		if e != nil {
-			return e
+			add(client+"_mcp", "warning", "", e.Error(), "Use a supported scope or provide --config.")
+			continue
 		}
 		data, e := os.ReadFile(path)
 		if os.IsNotExist(e) {
@@ -138,7 +141,7 @@ func runDoctor(ctx context.Context, o options, w io.Writer) error {
 func hasMCPRegistration(client string, data []byte) (bool, error) {
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	var root map[string]any
-	if client == "codex" {
+	if client == "codex" || client == "grok" {
 		if e := toml.Unmarshal(data, &root); e != nil {
 			return false, e
 		}
@@ -157,7 +160,7 @@ func hasMCPRegistration(client string, data []byte) (bool, error) {
 	if root == nil {
 		return false, fmt.Errorf("expected a configuration object")
 	}
-	if client == "claude" {
+	if client == "claude" || client == "cursor" || client == "copilot" || client == "gemini" {
 		return v.Find("/mcpServers/"+serverName) != nil, nil
 	}
 	return v.Find("/mcp/servers/"+serverName) != nil || v.Find("/mcp/"+serverName) != nil, nil

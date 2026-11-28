@@ -36,12 +36,12 @@ func TestVersionIndependentOfSchema(t *testing.T) {
 }
 
 func TestMCPConfigLifecycle(t *testing.T) {
-	for _, client := range []string{"codex", "claude", "opencode"} {
+	for _, client := range []string{"codex", "claude", "opencode", "cursor", "copilot", "gemini", "grok"} {
 		t.Run(client, func(t *testing.T) {
 			dir := t.TempDir()
 			config := filepath.Join(dir, "config")
 			original := []byte("// keep my comment\n{\"theme\":\"dark\", \"other\": {\"enabled\": true},}\n")
-			if client == "codex" {
+			if client == "codex" || client == "grok" {
 				original = []byte("# keep my comment\nmodel = \"custom\"\n\n[mcp_servers.other]\ncommand = \"other-tool\"\n")
 			}
 			if e := os.WriteFile(config, original, 0600); e != nil {
@@ -87,7 +87,7 @@ func TestMCPConfigLifecycle(t *testing.T) {
 			if found, e := hasMCPRegistration(client, after); e != nil || found {
 				t.Fatalf("registration remained: %v", e)
 			}
-			if client == "codex" {
+			if client == "codex" || client == "grok" {
 				var v map[string]any
 				if e := toml.Unmarshal(after, &v); e != nil {
 					t.Fatal(e)
@@ -115,7 +115,7 @@ func TestMCPConfigLifecycle(t *testing.T) {
 }
 
 func TestConfigRejectsInvalidInputWithoutWriting(t *testing.T) {
-	for _, client := range []string{"codex", "claude", "opencode"} {
+	for _, client := range []string{"codex", "claude", "opencode", "cursor", "copilot", "gemini", "grok"} {
 		t.Run(client, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "invalid-config")
 			data := []byte("{this is not valid")

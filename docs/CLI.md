@@ -1,5 +1,7 @@
 # CLI 使用说明（输出协议 0.2）
 
+0.3.0 新增 Cursor、GitHub Copilot CLI、Gemini CLI 和 Grok Build，继续复用全部查询命令。根目录覆盖、来源选择、原始记录定位及兼容边界见 [来源支持矩阵](PROVIDERS.md)。
+
 0.2.0 新增 `--version`、`doctor [--check-mcp]`、`discover`、不带 ID 的 `sessions` 发现，以及 `mcp install/uninstall --client codex|claude|opencode`。使用与配置位置见 [上手说明](ONBOARDING.md)。版本号和输出 schema 独立：二进制版本为发布版本或 `dev`，输出 schema 仍为 `0.2`。
 
 Windows / Go / 单二进制，读取本机 OpenCode、Codex 和 Claude Code 原始历史。OpenCode 支持 `session_v2`、`session_message` 以及 `session_part` 中的 assistant parts；旧版 `session` / `message` / `part` 格式尚未支持。Codex 和 Claude Code 读取原生 JSONL 文件，无需安装或启动对应 CLI。通过 `sa mcp` 启动 stdio MCP，详见 [MCP 接入](MCP.md)。

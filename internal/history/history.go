@@ -14,18 +14,20 @@ import (
 )
 
 type Source struct {
-	Provider   string `json:"provider,omitempty"`
-	File       string `json:"file,omitempty"`
-	Line       int64  `json:"line,omitempty"`
-	ByteOffset int64  `json:"byte_offset,omitempty"`
-	ByteLength int64  `json:"byte_length,omitempty"`
-	Database   string `json:"database,omitempty"`
-	Table      string `json:"table,omitempty"`
-	SessionID  string `json:"session_id"`
-	MessageID  string `json:"message_id,omitempty"`
-	Seq        int64  `json:"seq"`
-	Pointer    string `json:"json_pointer,omitempty"`
-	Ordinal    *int   `json:"part_ordinal,omitempty"`
+	Provider      string `json:"provider,omitempty"`
+	File          string `json:"file,omitempty"`
+	Line          int64  `json:"line,omitempty"`
+	ByteOffset    int64  `json:"byte_offset,omitempty"`
+	ByteLength    int64  `json:"byte_length,omitempty"`
+	Database      string `json:"database,omitempty"`
+	Table         string `json:"table,omitempty"`
+	RecordKey     string `json:"record_key,omitempty"`
+	RecordPointer string `json:"record_json_pointer,omitempty"`
+	SessionID     string `json:"session_id"`
+	MessageID     string `json:"message_id,omitempty"`
+	Seq           int64  `json:"seq"`
+	Pointer       string `json:"json_pointer,omitempty"`
+	Ordinal       *int   `json:"part_ordinal,omitempty"`
 }
 
 type Message struct {
@@ -51,6 +53,7 @@ type Entry struct {
 	TurnCallCount       *int     `json:"turn_call_count,omitempty"`
 	UnansweredCallCount *int     `json:"unanswered_call_count,omitempty"`
 	Source              Source   `json:"source"`
+	TextSources         []Source `json:"text_sources,omitempty"`
 	Status              string   `json:"status,omitempty"`
 	TextCharacters      int      `json:"text_characters,omitempty"`
 	TextDeferred        bool     `json:"text_deferred,omitempty"`

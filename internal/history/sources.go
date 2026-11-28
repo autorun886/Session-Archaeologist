@@ -16,8 +16,9 @@ import (
 )
 
 type Roots struct {
-	DB, Codex, Claude string
-	Files             map[string]string
+	DB, Codex, Claude             string
+	Cursor, Copilot, Gemini, Grok string
+	Files                         map[string]string
 }
 type SessionRef struct {
 	Provider string `json:"provider"`
@@ -34,6 +35,16 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 
 func NormalizeSelector(selector string) (string, error) {
 	p, id, qualified := strings.Cut(selector, ":")
+	p = normalizeProvider(p)
+	if qualified && isExtendedProvider(p) {
+		if !opaqueIDPattern.MatchString(id) {
+			return "", fmt.Errorf("invalid %s session ID %q", p, id)
+		}
+		if uuidPattern.MatchString(id) {
+			id = strings.ToLower(id)
+		}
+		return p + ":" + id, nil
+	}
 	if !qualified {
 		id = selector
 		p = ""
@@ -64,6 +75,58 @@ func Qualified(provider, id string) string {
 }
 
 func ResolveSources(ids []string, roots Roots) ([]SessionRef, error) {
+	var extended, legacy []string
+	for _, selector := range ids {
+		p, _, _ := strings.Cut(selector, ":")
+		if isExtendedProvider(normalizeProvider(p)) {
+			extended = append(extended, selector)
+		} else {
+			legacy = append(legacy, selector)
+		}
+	}
+	if len(extended) > 0 {
+		old, e := ResolveSources(legacy, roots)
+		if e != nil {
+			return nil, e
+		}
+		byID := map[string]SessionRef{}
+		for _, r := range old {
+			byID[Qualified(r.Provider, r.ID)] = r
+		}
+		for _, selector := range extended {
+			n, e := NormalizeSelector(selector)
+			if e != nil {
+				return nil, e
+			}
+			p, id, _ := strings.Cut(n, ":")
+			r, e := resolveExtended(p, id, roots)
+			if e != nil {
+				return nil, e
+			}
+			byID[n] = r
+		}
+		out := []SessionRef{}
+		seen := map[string]bool{}
+		for _, selector := range ids {
+			n, e := NormalizeSelector(selector)
+			if e != nil {
+				return nil, e
+			}
+			if r, ok := byID[n]; ok && !seen[n] {
+				out = append(out, r)
+				seen[n] = true
+			} else if uuidPattern.MatchString(n) {
+				for _, r := range old {
+					key := Qualified(r.Provider, r.ID)
+					if r.ID == n && !seen[key] {
+						out = append(out, r)
+						seen[key] = true
+					}
+				}
+			}
+		}
+		return out, nil
+	}
 	var out []SessionRef
 	seen := map[string]bool{}
 	wanted := map[string]bool{}
@@ -179,6 +242,9 @@ func ResolveSources(ids []string, roots Roots) ([]SessionRef, error) {
 }
 
 func DetectSource(path string) (SessionRef, error) {
+	if r, matched, e := detectExtended(path); matched {
+		return r, e
+	}
 	abs, e := filepath.Abs(path)
 	if e != nil {
 		return SessionRef{}, e
@@ -261,6 +327,16 @@ func OpenSources(ctx context.Context, refs []SessionRef, roots Roots, c *cache.M
 	}
 	for _, ref := range refs {
 		if ref.Provider == "opencode" {
+			continue
+		}
+		if isExtendedProvider(ref.Provider) {
+			r, e := openNative(ctx, ref, c)
+			if e != nil {
+				s.Close()
+				return nil, e
+			}
+			s.readers = append(s.readers, r)
+			s.bySession[Qualified(ref.Provider, ref.ID)] = r
 			continue
 		}
 		r, e := OpenLog(ctx, ref, c)

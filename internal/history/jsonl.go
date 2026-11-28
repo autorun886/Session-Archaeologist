@@ -19,16 +19,17 @@ import (
 )
 
 type LogReader struct {
-	ctx      context.Context
-	ref      SessionRef
-	file     *os.File
-	size     int64
-	modified time.Time
-	stamp    string
-	cache    *cache.Manager
-	session  *Session
-	stats    ReadStats
-	closed   bool
+	readRecord func(Source) (json.RawMessage, error)
+	ctx        context.Context
+	ref        SessionRef
+	file       *os.File
+	size       int64
+	modified   time.Time
+	stamp      string
+	cache      *cache.Manager
+	session    *Session
+	stats      ReadStats
+	closed     bool
 }
 
 func OpenLog(ctx context.Context, ref SessionRef, c *cache.Manager) (*LogReader, error) {
@@ -784,6 +785,9 @@ func pointer(raw json.RawMessage, path string) (json.RawMessage, error) {
 	return raw, nil
 }
 func (r *LogReader) read(src Source) (json.RawMessage, error) {
+	if r.readRecord != nil {
+		return r.readRecord(src)
+	}
 	if src.File != r.ref.File || src.ByteOffset < 0 || src.ByteLength < 0 || src.ByteOffset+src.ByteLength > r.size {
 		return nil, fmt.Errorf("invalid JSONL source range")
 	}

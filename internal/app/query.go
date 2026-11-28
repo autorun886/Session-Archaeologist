@@ -108,7 +108,7 @@ func execute(ctx context.Context, o options, w io.Writer, manager *cache.Manager
 		runtime.ReadMemStats(&before)
 		defer func() { emitProfile(started, before, reader, manager, cacheError) }()
 	}
-	sources, err := history.OpenSources(ctx, refs, history.Roots{DB: o.DB, Codex: o.CodexHome, Claude: o.ClaudeHome, Files: o.SourceMap}, manager)
+	sources, err := history.OpenSources(ctx, refs, o.roots(), manager)
 	if err != nil {
 		return err
 	}

@@ -6,7 +6,7 @@
 
 上次那个问题是怎么解决的？运行过什么命令？哪次尝试失败了？上下文压缩后，关键工具输出还在哪里？
 
-**Session Archaeologist 把 OpenCode、Codex 和 Claude Code 的本地会话历史，变成可查询、可追溯的执行记录。** 你可以在终端直接查，也可以通过 MCP，让正在工作的 Agent 按需查阅旧会话。
+**Session Archaeologist 把 OpenCode、Codex、Claude Code、Cursor、GitHub Copilot CLI、Gemini CLI 和 Grok Build 的本地会话历史，变成可查询、可追溯的执行记录。** 你可以在终端直接查，也可以通过 MCP，让正在工作的 Agent 按需查阅旧会话。
 
 ```text
 用户与 Agent 的对话  →  某次回复前的工具调用  →  原始参数与结果
@@ -34,7 +34,7 @@
 | --- | --- |
 | **先对话，再深入** | 先理解需求与结论，感兴趣时再看工具细节，减少无关日志进入上下文。 |
 | **回到原始证据** | 查看实际参数、输出、错误和退出码，核对当时到底发生了什么。 |
-| **三种来源一起查** | OpenCode、Codex、Claude Code 会话可混合选择，方便复盘分散在不同 Agent 中的工作。 |
+| **七种来源一起查** | Cursor 桌面记录与多种编码 CLI 历史可混合选择，方便复盘分散在不同 Agent 中的工作。 |
 | **适合 Agent 使用** | 15 个 MCP 工具，带来源定位与后续读取动作，方便持续追查。 |
 | **本地读取，保留历史** | 无需上传历史或部署额外服务；工具直接读取原始数据库或 JSONL。 |
 | **按需加载，有界缓存** | 完整正文需要时才读，元数据缓存支持容量回收、过期及手动清理。 |
@@ -51,7 +51,7 @@ sa --help
 
 `sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
 
-**0.2.0 新增：** 会话发现、MCP 注册、环境诊断和版本信息。这些功能需要 0.2.0 构建；此前发布的 0.1.0 尚未包含。正式发布前，可用 `npm install -g ./dist/session-archaeologist-0.2.0.tgz` 安装本地打包版本。
+**0.3.0 新增：** Cursor、Copilot CLI、Gemini CLI、Grok Build 历史适配与 MCP 注册，需要 0.3.0 构建；已发布的 0.2.0 保持原有三类来源。正式发布前，可用 `npm install -g ./dist/session-archaeologist-0.3.0.tgz` 安装本地包。会话发现、诊断及原有客户端注册功能自 0.2.0 起可用。
 
 安装后，用命令显式注册到目标 MCP 客户端：
 
@@ -61,9 +61,21 @@ sa doctor --check-mcp
 sa mcp install --client codex
 ```
 
-也支持 `--client claude` 和 `--client opencode`。默认安装到用户作用域；项目级使用 `--scope project --project PATH`。`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可卸载注册。修改前会备份已有配置，完成后重新加载客户端 MCP 连接。
+也支持 `--client claude`、`opencode`、`cursor`、`copilot`、`gemini` 和 `grok`。默认安装到用户作用域；项目级使用 `--scope project --project PATH`，Copilot CLI 使用用户级配置。`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可卸载注册。修改前会备份已有配置，完成后重新加载客户端 MCP 连接。
 
 配置位置、格式与诊断行为详见 [0.2.0 上手说明](docs/ONBOARDING.md)。单独执行 npm 安装保持客户端配置原样。
+
+新增来源示例：
+
+```sh
+sa discover --provider cursor --recent 20
+sa conversation "copilot --resume SESSION_ID"
+sa conversation "gemini --resume SESSION_ID"
+sa conversation "grok --resume SESSION_ID"
+sa mcp install --client cursor
+```
+
+[来源支持矩阵与格式说明](docs/PROVIDERS.md)列出了路径、原文定位与兼容范围。Copilot 当前接入 CLI；Gemini、Grok 的 JSONL 以物理历史视图保留 patch/rewind 边界；Cursor TXT 中的工具注释按原始文本保留。
 
 ## 先用一次：查看一个旧会话
 
@@ -215,6 +227,7 @@ sa cache clear
 
 ## 文档与开发
 
+- [来源支持矩阵、存储格式与新客户端接入](docs/PROVIDERS.md)
 - [0.2.0 上手、MCP 注册与环境诊断](docs/ONBOARDING.md)
 - [CLI 详细参数、来源位置和兼容范围](docs/CLI.md)
 - [MCP 接入与调用约定](docs/MCP.md)

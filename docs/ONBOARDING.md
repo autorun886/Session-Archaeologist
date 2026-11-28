@@ -1,5 +1,7 @@
 # 0.2.0：安装、找会话与诊断
 
+本页保留 0.2.0 的原有客户端说明。0.3.0 的 Cursor、Copilot CLI、Gemini CLI、Grok Build 接入及格式边界见 [来源支持矩阵](PROVIDERS.md)。
+
 本页对应当前源码及本地构建的 0.2.0。发布到 npm 前，registry 上的 0.1.0 保持原有功能。先用 `sa --version` 确认实际运行版本；源码直接构建时显示 `dev`，npm 发布构建会注入 package.json 中的版本。
 
 ## 一键注册 MCP

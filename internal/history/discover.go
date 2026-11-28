@@ -36,8 +36,9 @@ type DiscoveryOptions struct {
 }
 
 func Discover(ctx context.Context, roots Roots, o DiscoveryOptions) ([]DiscoveredSession, []DiscoveryWarning, error) {
-	if o.Provider != "" && o.Provider != "opencode" && o.Provider != "codex" && o.Provider != "claude" {
-		return nil, nil, fmt.Errorf("provider must be opencode, codex or claude")
+	o.Provider = normalizeProvider(o.Provider)
+	if o.Provider != "" && o.Provider != "opencode" && o.Provider != "codex" && o.Provider != "claude" && !isExtendedProvider(o.Provider) {
+		return nil, nil, fmt.Errorf("provider must be opencode, codex, claude, cursor, copilot, gemini or grok")
 	}
 	items := []DiscoveredSession{}
 	warnings := []DiscoveryWarning{}
@@ -128,6 +129,23 @@ func Discover(ctx context.Context, roots Roots, o DiscoveryOptions) ([]Discovere
 			if e != nil {
 				return nil, warnings, e
 			}
+		}
+	}
+	for _, provider := range []string{"cursor", "copilot", "gemini", "grok"} {
+		if o.Provider != "" && o.Provider != provider {
+			continue
+		}
+		e := walkProvider(ctx, provider, roots, func(ref SessionRef) error {
+			v, e := extendedMetadata(ctx, ref)
+			if e != nil {
+				warn(provider, ref.File, e)
+			} else {
+				accept(v)
+			}
+			return nil
+		}, func(path string, e error) { warn(provider, path, e) })
+		if e != nil {
+			return nil, warnings, e
 		}
 	}
 	if e := ctx.Err(); e != nil {

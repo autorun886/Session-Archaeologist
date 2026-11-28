@@ -21,6 +21,10 @@ internal/app/            CLI and MCP adapters, shared query execution
   mcp_options.go         MCP schemas and parameter adaptation
   errors.go              Shared structured error representation
 internal/history/        Provider readers, source references and relationships
+  native_reader.go       Shared lazy original-record reader for additional providers
+  native_decode.go       Copilot/Gemini/Grok/Cursor normalization into existing models
+  providers.go           Provider roots, discovery and native source detection
+  cursor.go              Read-only Composer/bubble SQLite snapshots and transcripts
 internal/cache/          Bounded metadata cache and platform-specific locking
 docs/                    Usage and development documentation
 examples/                Client configuration examples

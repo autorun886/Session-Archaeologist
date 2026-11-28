@@ -12,11 +12,12 @@ import (
 )
 
 type SourceSettings struct {
-	CodexHome, ClaudeHome  string
-	SourceFiles, Manifests []string
-	SourceMap              map[string]string
-	Out                    string
-	DBExplicit             bool
+	CodexHome, ClaudeHome                         string
+	CursorHome, CopilotHome, GeminiHome, GrokHome string
+	SourceFiles, Manifests                        []string
+	SourceMap                                     map[string]string
+	Out                                           string
+	DBExplicit                                    bool
 }
 
 func sourceDefaults() SourceSettings {
@@ -29,13 +30,41 @@ func sourceDefaults() SourceSettings {
 	if claude == "" {
 		claude = filepath.Join(home, ".claude")
 	}
-	return SourceSettings{CodexHome: codex, ClaudeHome: claude, SourceMap: map[string]string{}}
+	return SourceSettings{CodexHome: codex, ClaudeHome: claude, CursorHome: history.DefaultCursorRoot(), CopilotHome: envRoot("COPILOT_HOME", filepath.Join(home, ".copilot")), GeminiHome: filepath.Join(envRoot("GEMINI_CLI_HOME", home), ".gemini"), GrokHome: envRoot("GROK_HOME", filepath.Join(home, ".grok")), SourceMap: map[string]string{}}
+}
+func envRoot(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+func (o options) roots() history.Roots {
+	return history.Roots{DB: o.DB, Codex: o.CodexHome, Claude: o.ClaudeHome, Cursor: o.CursorHome, Copilot: o.CopilotHome, Gemini: o.GeminiHome, Grok: o.GrokHome, Files: o.SourceMap}
+}
+func isResumeExecutable(s string) bool {
+	switch strings.TrimSuffix(s, ".exe") {
+	case "opencode", "codex", "claude", "gemini", "copilot", "grok", "cursor-agent", "agent", "cursor":
+		return true
+	}
+	return false
+}
+func isResumeText(s string) bool {
+	f := strings.Fields(s)
+	return len(f) > 1 && isResumeExecutable(f[0])
 }
 func selectionCommand(fields []string) (string, bool) {
 	if len(fields) != 3 {
 		return "", false
 	}
 	switch fields[0] {
+	case "gemini", "gemini.exe", "copilot", "copilot.exe", "grok", "grok.exe", "cursor-agent", "cursor-agent.exe", "agent", "agent.exe", "cursor", "cursor.exe":
+		p := strings.TrimSuffix(fields[0], ".exe")
+		if p == "agent" || p == "cursor-agent" {
+			p = "cursor"
+		}
+		if fields[1] == "--resume" || fields[1] == "-r" || p == "grok" && fields[1] == "-s" {
+			return p + ":" + fields[2], true
+		}
 	case "opencode", "opencode.exe":
 		if fields[1] == "-s" || fields[1] == "--session" {
 			return fields[2], true
@@ -117,7 +146,7 @@ func resolveInput(o *options) ([]history.SessionRef, error) {
 		}
 		o.SourceMap[id] = ref.File
 	}
-	roots := history.Roots{DB: o.DB, Codex: o.CodexHome, Claude: o.ClaudeHome, Files: o.SourceMap}
+	roots := o.roots()
 	refs, e := history.ResolveSources(o.Sessions, roots)
 	if e != nil {
 		return nil, e
@@ -140,8 +169,8 @@ func sourceMapArgument(value string) (string, string, error) {
 		return "", "", fmt.Errorf("--source-map expects provider:ID=PATH")
 	}
 	id, e := history.NormalizeSelector(id)
-	if e == nil && !strings.HasPrefix(id, "codex:") && !strings.HasPrefix(id, "claude:") {
-		e = fmt.Errorf("--source-map requires codex:UUID or claude:UUID")
+	if e == nil && !strings.Contains(id, ":") {
+		e = fmt.Errorf("--source-map requires a qualified provider:ID")
 	}
 	return id, path, e
 }
@@ -213,6 +242,12 @@ func importSessions(ctx context.Context, o options, refs []history.SessionRef) (
 		if ref.Provider == "opencode" {
 			oc = append(oc, ref.ID)
 		} else {
+			if ref.Provider == "cursor" && strings.Contains(strings.ToLower(ref.File), ".vscdb") {
+				if _, e := history.CursorSessionMetadata(ctx, ref); e != nil {
+					return history.Manifest{}, e
+				}
+				continue
+			}
 			detected, e := history.DetectSource(ref.File)
 			if e != nil {
 				return history.Manifest{}, e

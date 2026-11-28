@@ -43,7 +43,7 @@ func InputPreview(raw json.RawMessage, n int) string {
 	var input map[string]json.RawMessage
 	text := string(raw)
 	if json.Unmarshal(raw, &input) == nil {
-		for _, k := range []string{"command", "path", "filePath", "file_path", "pattern", "query", "description"} {
+		for _, k := range []string{"command", "path", "filePath", "file_path", "target_file", "absolute_path", "targetFile", "pattern", "query", "description"} {
 			var s string
 			if json.Unmarshal(input[k], &s) == nil && s != "" {
 				text = k + ": " + s
@@ -276,7 +276,8 @@ func fileOperations(c Call) []FileOperation {
 	if i := strings.LastIndex(name, "."); i >= 0 {
 		name = name[i+1:]
 	}
-	if name != "write" && name != "edit" && name != "read" && name != "write_file" && name != "edit_file" && name != "apply_patch" {
+	fileTool := name == "write" || name == "edit" || name == "read" || name == "write_file" || name == "edit_file" || name == "read_file" || name == "replace" || name == "search_replace" || name == "create_file" || name == "view" || name == "create"
+	if !fileTool && name != "apply_patch" {
 		return nil
 	}
 	var input map[string]json.RawMessage
@@ -291,8 +292,8 @@ func fileOperations(c Call) []FileOperation {
 		input = map[string]json.RawMessage{"patch": c.Input}
 	}
 	out := []FileOperation{}
-	if name == "write" || name == "edit" || name == "read" || name == "write_file" || name == "edit_file" {
-		for _, k := range []string{"path", "filePath", "file_path"} {
+	if fileTool {
+		for _, k := range []string{"path", "filePath", "file_path", "target_file", "absolute_path", "targetFile", "relative_path"} {
 			var p string
 			if json.Unmarshal(input[k], &p) == nil && p != "" {
 				return []FileOperation{{p, name, c.ID, c.Source}}

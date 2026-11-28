@@ -10,13 +10,13 @@ import (
 	"session-archaeologist/internal/history"
 )
 
-const help = `Session Archaeologist — OpenCode / Codex / Claude Code history CLI
+const help = `Session Archaeologist — Local coding agent history CLI (7 providers)
 
 Usage:
   sa --version
   sa doctor [--check-mcp]
   sa sessions --recent 20 [--provider codex] [--project PATH]
-  sa mcp install|uninstall --client codex|claude|opencode [--scope user|project]
+  sa mcp install|uninstall --client CLIENT [--scope user|project]
   sa <command> -s SESSION [-s SESSION ...] [options]
   sa conversation opencode -s SESSION opencode -s SESSION
   sa conversation "opencode -s SESSION" "opencode -s SESSION"
@@ -41,10 +41,10 @@ Commands:
 
 Options (accepted before or after the command):
   -v, --version         Print binary version, schema version and build information
-  --provider NAME       Filter discovered sessions: opencode/codex/claude
+  --provider NAME       opencode/codex/claude/cursor/copilot/gemini/grok
   --project PATH        Discovery project filter, or MCP project directory
   --recent N            Keep N most recently modified discovered sessions
-  --client NAME         MCP target: codex/claude/opencode
+  --client NAME         MCP target: any supported provider (Copilot: user scope)
   --scope user|project  MCP configuration scope (default user)
   --config PATH         Explicit MCP configuration path (install/uninstall/doctor)
   --dry-run             Preview MCP install/uninstall without writing files
@@ -54,6 +54,10 @@ Options (accepted before or after the command):
   --db PATH             OpenCode SQLite database (read-only)
   --codex-home PATH     Codex root (default CODEX_HOME or ~/.codex)
   --claude-home PATH    Claude root (default CLAUDE_CONFIG_DIR or ~/.claude)
+  --cursor-home PATH    Cursor User data directory or explicit state.vscdb
+  --copilot-home PATH   Copilot CLI root (default COPILOT_HOME or ~/.copilot)
+  --gemini-home PATH    Gemini CLI root (default GEMINI_CLI_HOME/.gemini or ~/.gemini)
+  --grok-home PATH      Grok Build root (default GROK_HOME or ~/.grok)
   --source PATH         Add a Codex/Claude JSONL file (repeatable)
   --manifest PATH       Add a saved session manifest (repeatable)
   --source-map ID=PATH  Override a selected JSONL source without adding sessions
@@ -148,7 +152,7 @@ func parse(args []string) (options, error) {
 			o.CheckMCP = true
 			continue
 		}
-		if strings.HasPrefix(strings.TrimSpace(a), "opencode ") || strings.HasPrefix(strings.TrimSpace(a), "codex ") || strings.HasPrefix(strings.TrimSpace(a), "claude ") {
+		if isResumeText(a) {
 			fields := strings.Fields(a)
 			id, ok := selectionCommand(fields)
 			if !ok {
@@ -157,7 +161,7 @@ func parse(args []string) (options, error) {
 			o.Sessions = append(o.Sessions, id)
 			continue
 		}
-		if a == "opencode" || a == "codex" || a == "claude" || a == "opencode.exe" || a == "codex.exe" || a == "claude.exe" {
+		if isResumeExecutable(a) {
 			if i+2 >= len(args) {
 				return o, fmt.Errorf("incomplete resume command")
 			}
@@ -229,6 +233,14 @@ func parse(args []string) (options, error) {
 			val = args[i]
 		}
 		switch key {
+		case "--cursor-home":
+			o.CursorHome = val
+		case "--copilot-home":
+			o.CopilotHome = val
+		case "--gemini-home":
+			o.GeminiHome = val
+		case "--grok-home":
+			o.GrokHome = val
 		case "--client":
 			o.Client = val
 		case "--scope":

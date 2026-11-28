@@ -34,6 +34,12 @@ func cliArguments(o options) []string {
 	}
 	db, _ := filepath.Abs(o.DB)
 	a := []string{o.Command, "--db", db}
+	defaults := sourceDefaults()
+	for _, kv := range [][3]string{{"--cursor-home", o.CursorHome, defaults.CursorHome}, {"--copilot-home", o.CopilotHome, defaults.CopilotHome}, {"--gemini-home", o.GeminiHome, defaults.GeminiHome}, {"--grok-home", o.GrokHome, defaults.GrokHome}} {
+		if kv[1] != "" && kv[1] != kv[2] {
+			a = append(a, kv[0], kv[1])
+		}
+	}
 	if o.Command == "discover" || o.Command == "sessions" {
 		for _, kv := range [][2]string{{"--provider", o.Provider}, {"--project", o.Project}} {
 			if kv[1] != "" {

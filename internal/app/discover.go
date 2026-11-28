@@ -20,7 +20,7 @@ func writeJSON(w io.Writer, v any) error {
 }
 
 func discoverSessions(ctx context.Context, o options, w io.Writer) error {
-	items, warnings, e := history.Discover(ctx, history.Roots{DB: o.DB, Codex: o.CodexHome, Claude: o.ClaudeHome}, history.DiscoveryOptions{Provider: o.Provider, Project: o.Project, Query: o.Query, Recent: o.Recent})
+	items, warnings, e := history.Discover(ctx, o.roots(), history.DiscoveryOptions{Provider: o.Provider, Project: o.Project, Query: o.Query, Recent: o.Recent})
 	if e != nil {
 		return e
 	}

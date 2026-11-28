@@ -20,8 +20,8 @@ import (
 const serverName = "session-archaeologist"
 
 func configTarget(o options) (string, error) {
-	if o.Client != "codex" && o.Client != "claude" && o.Client != "opencode" {
-		return "", fmt.Errorf("--client must be codex, claude or opencode")
+	if o.Client != "codex" && o.Client != "claude" && o.Client != "opencode" && o.Client != "cursor" && o.Client != "copilot" && o.Client != "gemini" && o.Client != "grok" {
+		return "", fmt.Errorf("--client must be codex, claude, opencode, cursor, copilot, gemini or grok")
 	}
 	if o.Scope != "user" && o.Scope != "project" {
 		return "", fmt.Errorf("--scope must be user or project")
@@ -42,6 +42,26 @@ func configTarget(o options) (string, error) {
 		return "", e
 	}
 	switch o.Client {
+	case "cursor":
+		if o.Scope == "project" {
+			return filepath.Join(project, ".cursor", "mcp.json"), nil
+		}
+		return filepath.Join(home, ".cursor", "mcp.json"), nil
+	case "gemini":
+		if o.Scope == "project" {
+			return filepath.Join(project, ".gemini", "settings.json"), nil
+		}
+		return filepath.Join(o.GeminiHome, "settings.json"), nil
+	case "grok":
+		if o.Scope == "project" {
+			return filepath.Join(project, ".grok", "config.toml"), nil
+		}
+		return filepath.Join(o.GrokHome, "config.toml"), nil
+	case "copilot":
+		if o.Scope == "project" {
+			return "", fmt.Errorf("Copilot CLI uses user MCP configuration; use --scope user or an explicit --config with the client's --additional-mcp-config option")
+		}
+		return filepath.Join(o.CopilotHome, "mcp-config.json"), nil
 	case "codex":
 		if o.Scope == "project" {
 			return filepath.Join(project, ".codex", "config.toml"), nil
@@ -106,7 +126,7 @@ func configureMCP(ctx context.Context, o options, w io.Writer) error {
 	server := map[string]any{"command": exe, "args": []string{"mcp"}}
 	var after []byte
 	var changed bool
-	if o.Client == "codex" {
+	if o.Client == "codex" || o.Client == "grok" {
 		after, changed, e = editCodexConfig(before, server, o.MCPCommand == "uninstall")
 	} else {
 		after, changed, e = editJSONConfig(before, o, server)
@@ -131,6 +151,9 @@ func configureMCP(ctx context.Context, o options, w io.Writer) error {
 }
 
 func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bool, error) {
+	if o.Client == "copilot" {
+		server = map[string]any{"type": "local", "command": server["command"], "args": server["args"], "tools": []string{"*"}}
+	}
 	input := before
 	if len(bytes.TrimSpace(input)) == 0 {
 		input = []byte("{}")
@@ -216,6 +239,9 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 			}
 		}
 		for k, val := range server {
+			if o.Client == "copilot" && k == "tools" && merged[k] != nil {
+				continue
+			}
 			merged[k] = val
 		}
 		if current != nil {

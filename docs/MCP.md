@@ -1,5 +1,7 @@
 # MCP 接入
 
+0.3.0 扩展现有工具的 provider 与根目录参数，工具数保持 15；`mcp install/uninstall --client` 新增 cursor/copilot/gemini/grok。Copilot CLI 使用用户级配置。详见 [来源与客户端支持](PROVIDERS.md)。
+
 0.2.0 提供 `sa mcp install --client codex|claude|opencode`、项目/用户作用域、dry-run、备份与卸载，以及 `sa doctor --check-mcp`。详见 [上手说明](ONBOARDING.md)。新增的 `sa_discover` 可在不知道会话 ID 时查找会话；当前共 15 个工具。`sa mcp` 本身继续启动 stdio 服务。
 
 `sa.exe mcp` 启动 stdio MCP 服务。标准输出仅用于协议，诊断输出到标准错误。客户端退出或关闭输入后服务结束。使用官方 Go MCP SDK 处理协议协商、取消和连接生命周期。
