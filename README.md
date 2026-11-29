@@ -66,8 +66,6 @@ sa --help
 
 `sa` and `session-archaeologist` are two command names for the same tool. Native binaries are included in the package, with no separate binary download during installation.
 
-**0.4.0 development build:** covers all 17 session-provider families in CC Switch, plus Cursor, and registers MCP for 17 clients. Some formats retain dialogue only; the [matrix](docs/PROVIDERS.md) describes the available history. New adapters need the 0.4.0 build: `npm install -g ./dist/session-archaeologist-0.4.0.tgz`. A registry install uses the published version; check it with `sa --version`.
-
 Installation makes the commands available. Register MCP explicitly for your client:
 
 ```sh
@@ -76,24 +74,11 @@ sa doctor --check-mcp
 sa mcp install --client codex
 ```
 
-Use `--client` with any provider in the [MCP configuration matrix](docs/PROVIDERS.md#mcp-client-configuration), including `claude`, `cursor`, `copilot`, `kimi`, `hermes`, `pi` and `omp`. OpenClaw history is supported; it has no native MCP registration in the reference integration. Installation defaults to user scope; add `--scope project --project PATH` for a project (Copilot CLI uses user configuration). Use `--dry-run` to preview or `sa mcp uninstall --client codex` to remove the registration. Existing configuration is backed up before changes. Reload your client's MCP connection afterward.
+Choose your client with `--client`, for example `codex`, `claude`, `cursor`, `copilot`, `kimi`, `hermes` or `pi`. Registration uses user scope by default and backs up existing configuration. Reload your client's MCP connection afterward.
 
-See the [0.2.0 onboarding guide, in Chinese](docs/ONBOARDING.md) for paths, configuration formats and diagnostic behavior. Registry installation alone keeps client configuration unchanged.
+Use `--dry-run` to preview changes or `sa mcp uninstall --client codex` to remove the registration. See the [client configuration matrix](docs/PROVIDERS.md#mcp-client-configuration) for supported clients and scopes, and the [setup guide, in Chinese](docs/ONBOARDING.md) for configuration paths and diagnostics.
 
-New-provider examples:
-
-```sh
-sa discover --provider cursor --recent 20
-sa discover --provider kimi --recent 20
-sa discover --provider hermes --recent 20
-sa conversation -s pi:SESSION_ID -s openclaw:OTHER_ID
-sa conversation "copilot --resume SESSION_ID"
-sa conversation "gemini --resume SESSION_ID"
-sa conversation "grok --resume SESSION_ID"
-sa mcp install --client cursor
-```
-
-The [provider matrix and format guide](docs/PROVIDERS.md) explains source paths, raw record references and supported formats. Copilot support covers the CLI. Gemini and Grok JSONL journals expose physical history with patch/rewind boundaries; Cursor TXT transcripts keep tool annotations as literal text.
+Installation alone makes the CLI available; run `sa mcp install` when you want an agent to use it through MCP. The [provider guide](docs/PROVIDERS.md) lists supported history formats and source locations.
 
 ## Try it: inspect an earlier session
 
@@ -246,7 +231,7 @@ Cleanup affects only cache files managed by this tool. Use `--cache off` to disa
 ## Documentation and development
 
 - [Provider matrix, storage formats and new-client setup](docs/PROVIDERS.md)
-- [0.2.0 onboarding, MCP registration and diagnostics — Chinese](docs/ONBOARDING.md)
+- [Installation, MCP registration and diagnostics — Chinese](docs/ONBOARDING.md)
 - [Full CLI options, source locations, and compatibility — Chinese](docs/CLI.md)
 - [MCP setup and calling conventions — Chinese](docs/MCP.md)
 - [Source layout, builds, and development](docs/DEVELOPMENT.md)

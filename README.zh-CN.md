@@ -66,8 +66,6 @@ sa --help
 
 `sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
 
-**0.4.0 开发版：** 已覆盖 CC Switch 的 17 类会话来源，加上 Cursor 共 18 类；支持 17 种客户端的 MCP 注册。部分格式仅保存展示对话，具体可读内容见[支持矩阵](docs/PROVIDERS.md)。新适配需使用 0.4.0 构建：`npm install -g ./dist/session-archaeologist-0.4.0.tgz`。从 npm 仓库安装会取得已发布版本，请用 `sa --version` 核对。
-
 安装后，用命令显式注册到目标 MCP 客户端：
 
 ```sh
@@ -76,21 +74,11 @@ sa doctor --check-mcp
 sa mcp install --client codex
 ```
 
-`--client` 支持[客户端矩阵](docs/PROVIDERS.md#mcp-client-configuration)中的 17 种来源，包括 `claude`、`cursor`、`copilot`、`kimi`、`hermes`、`pi` 和 `omp`。OpenClaw 支持历史读取，其参考集成没有原生 MCP 配置。默认安装到用户作用域；项目级使用 `--scope project --project PATH`，Copilot CLI 使用用户级配置。`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可卸载注册。修改前会备份已有配置，完成后重新加载客户端 MCP 连接。
+通过 `--client` 选择客户端，例如 `codex`、`claude`、`cursor`、`copilot`、`kimi`、`hermes` 或 `pi`。默认注册到用户作用域，修改前会备份已有配置。完成后重新加载客户端 MCP 连接。
 
-配置位置、格式与诊断行为详见 [0.2.0 上手说明](docs/ONBOARDING.md)。单独执行 npm 安装保持客户端配置原样。
+`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可移除注册。支持的客户端及作用域见[客户端配置矩阵](docs/PROVIDERS.md#mcp-client-configuration)，配置路径和诊断方法见[上手说明](docs/ONBOARDING.md)。
 
-新增来源示例：
-
-```sh
-sa discover --provider cursor --recent 20
-sa conversation "copilot --resume SESSION_ID"
-sa conversation "gemini --resume SESSION_ID"
-sa conversation "grok --resume SESSION_ID"
-sa mcp install --client cursor
-```
-
-[来源支持矩阵与格式说明](docs/PROVIDERS.md)列出了路径、原文定位与兼容范围。Copilot 当前接入 CLI；Gemini、Grok 的 JSONL 以物理历史视图保留 patch/rewind 边界；Cursor TXT 中的工具注释按原始文本保留。
+安装后即可使用 CLI；需要让 Agent 通过 MCP 调用时，再执行 `sa mcp install`。支持的历史格式和来源位置见[来源说明](docs/PROVIDERS.md)。
 
 ## 先用一次：查看一个旧会话
 
@@ -243,7 +231,7 @@ sa cache clear
 ## 文档与开发
 
 - [来源支持矩阵、存储格式与新客户端接入](docs/PROVIDERS.md)
-- [0.2.0 上手、MCP 注册与环境诊断](docs/ONBOARDING.md)
+- [安装、MCP 注册与环境诊断](docs/ONBOARDING.md)
 - [CLI 详细参数、来源位置和兼容范围](docs/CLI.md)
 - [MCP 接入与调用约定](docs/MCP.md)
 - [代码目录、构建与开发说明](docs/DEVELOPMENT.md)
