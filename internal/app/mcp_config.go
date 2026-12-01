@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"time"
 
@@ -128,6 +129,9 @@ func configureOneMCP(ctx context.Context, o options, w io.Writer) error {
 	// Register the actual native executable, including npm's bundled binary. No
 	// shell, npm shim, or client PATH dependency is needed when the server starts.
 	server := map[string]any{"command": exe, "args": mcpLaunchArgs(o)}
+	if o.SetupNPX {
+		server = npxMCPLauncher(o, runtime.GOOS)
+	}
 	var after []byte
 	var changed bool
 	if o.Client == "hermes" || o.Client == "dsh" {

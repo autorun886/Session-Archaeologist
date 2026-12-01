@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"runtime"
 	"strings"
 	"time"
@@ -14,6 +15,9 @@ import (
 )
 
 func run(ctx context.Context, args []string, w io.Writer) error {
+	if len(args) > 0 && args[0] == "setup" {
+		return runSetup(ctx, args[1:], os.Stdin, w)
+	}
 	o, err := parse(args)
 	if err != nil {
 		return err

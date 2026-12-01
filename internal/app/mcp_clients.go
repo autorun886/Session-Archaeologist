@@ -41,6 +41,17 @@ func mcpLaunchArgs(o options) []string {
 	return args
 }
 
+func npxMCPLauncher(o options, platform string) map[string]any {
+	args := append([]string{"-y", "session-archaeologist@latest"}, mcpLaunchArgs(o)...)
+	command := "npx"
+	// Windows npx is a cmd shim; clients using direct process spawning need cmd.
+	if platform == "windows" {
+		command = "cmd"
+		args = append([]string{"/d", "/c", "npx"}, args...)
+	}
+	return map[string]any{"command": command, "args": args}
+}
+
 func configureMCP(ctx context.Context, o options, w io.Writer) error {
 	if o.Client != "dsh" || o.ConfigPath != "" {
 		return configureOneMCP(ctx, o, w)

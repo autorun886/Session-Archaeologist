@@ -61,24 +61,8 @@
 
 ```sh
 npm install -g session-archaeologist
-sa --help
+npx -y session-archaeologist@latest setup
 ```
-
-`sa` 和 `session-archaeologist` 是同一个工具的两个命令名称。安装时直接使用包内的预编译程序，无需额外下载原生二进制。
-
-安装后，用命令显式注册到目标 MCP 客户端：
-
-```sh
-sa --version
-sa doctor --check-mcp
-sa mcp install --client codex
-```
-
-通过 `--client` 选择客户端，例如 `codex`、`claude`、`cursor`、`copilot`、`kimi`、`hermes` 或 `pi`。默认注册到用户作用域，修改前会备份已有配置。完成后重新加载客户端 MCP 连接。
-
-`--dry-run` 可预览修改，`sa mcp uninstall --client codex` 可移除注册。支持的客户端及作用域见[客户端配置矩阵](docs/PROVIDERS.md#mcp-client-configuration)，配置路径和诊断方法见[上手说明](docs/ONBOARDING.md)。
-
-安装后即可使用 CLI；需要让 Agent 通过 MCP 调用时，再执行 `sa mcp install`。支持的历史格式和来源位置见[来源说明](docs/PROVIDERS.md)。
 
 ## 先用一次：查看一个旧会话
 

@@ -13,6 +13,7 @@ import (
 const help = `Session Archaeologist — Local coding agent history CLI (18 providers)
 
 Usage:
+  sa setup
   sa --version
   sa doctor [--check-mcp]
   sa sessions --recent 20 [--provider codex] [--project PATH]
@@ -111,6 +112,7 @@ Resume command strings select original records; this CLI never executes them.
 `
 
 type options struct {
+	SetupNPX                                                                 bool
 	Version, DryRun, CheckMCP                                                bool
 	MCPCommand, Client, Scope, ConfigPath, Project, Provider, OpenCodeFormat string
 	Recent                                                                   int

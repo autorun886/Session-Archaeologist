@@ -61,24 +61,8 @@ Requires **Node.js 20 or later**. Supports **Windows, Linux, and macOS on x64 / 
 
 ```sh
 npm install -g session-archaeologist
-sa --help
+npx -y session-archaeologist@latest setup
 ```
-
-`sa` and `session-archaeologist` are two command names for the same tool. Native binaries are included in the package, with no separate binary download during installation.
-
-Installation makes the commands available. Register MCP explicitly for your client:
-
-```sh
-sa --version
-sa doctor --check-mcp
-sa mcp install --client codex
-```
-
-Choose your client with `--client`, for example `codex`, `claude`, `cursor`, `copilot`, `kimi`, `hermes` or `pi`. Registration uses user scope by default and backs up existing configuration. Reload your client's MCP connection afterward.
-
-Use `--dry-run` to preview changes or `sa mcp uninstall --client codex` to remove the registration. See the [client configuration matrix](docs/PROVIDERS.md#mcp-client-configuration) for supported clients and scopes, and the [setup guide, in Chinese](docs/ONBOARDING.md) for configuration paths and diagnostics.
-
-Installation alone makes the CLI available; run `sa mcp install` when you want an agent to use it through MCP. The [provider guide](docs/PROVIDERS.md) lists supported history formats and source locations.
 
 ## Try it: inspect an earlier session
 
