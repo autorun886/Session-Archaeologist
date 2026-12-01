@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"time"
 
@@ -129,9 +128,6 @@ func configureOneMCP(ctx context.Context, o options, w io.Writer) error {
 	// Register the actual native executable, including npm's bundled binary. No
 	// shell, npm shim, or client PATH dependency is needed when the server starts.
 	server := map[string]any{"command": exe, "args": mcpLaunchArgs(o)}
-	if o.SetupNPX {
-		server = npxMCPLauncher(o, runtime.GOOS)
-	}
 	var after []byte
 	var changed bool
 	if o.Client == "hermes" || o.Client == "dsh" {
@@ -173,7 +169,9 @@ func editJSONConfig(before []byte, o options, server map[string]any) ([]byte, bo
 	if o.Client == "copilot" {
 		server = map[string]any{"type": "local", "command": server["command"], "args": server["args"], "tools": []string{"*"}}
 	}
-	input := before
+	// hujson retains and edits slices of its input. Keep the original bytes
+	// intact for the concurrency check and exact backup.
+	input := bytes.Clone(before)
 	if len(bytes.TrimSpace(input)) == 0 {
 		input = []byte("{}")
 	}
@@ -412,7 +410,7 @@ func editCodexConfig(before []byte, server map[string]any, remove bool) ([]byte,
 	}
 	out.Write(input[cursor:])
 	if !remove {
-		block, e := toml.Marshal(map[string]any{"mcp_servers": map[string]any{serverName: merged}})
+		body, e := toml.Marshal(map[string]any{"mcp_servers": map[string]any{serverName: merged}})
 		if e != nil {
 			return nil, false, e
 		}
@@ -420,7 +418,10 @@ func editCodexConfig(before []byte, server map[string]any, remove bool) ([]byte,
 			out.WriteByte('\n')
 		}
 		out.WriteByte('\n')
-		out.Write(block)
+		// Append only the child table: re-declaring an existing explicit parent
+		// [mcp_servers] is invalid TOML.
+		body = bytes.TrimPrefix(body, []byte("[mcp_servers]\n"))
+		out.Write(body)
 	}
 	var check map[string]any
 	if e := toml.Unmarshal(out.Bytes(), &check); e != nil {

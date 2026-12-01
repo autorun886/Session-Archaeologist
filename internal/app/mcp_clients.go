@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"session-archaeologist/internal/history"
 	"sort"
 
 	"gopkg.in/yaml.v3"
@@ -41,18 +42,38 @@ func mcpLaunchArgs(o options) []string {
 	return args
 }
 
-func npxMCPLauncher(o options, platform string) map[string]any {
-	args := append([]string{"-y", "session-archaeologist@latest"}, mcpLaunchArgs(o)...)
-	command := "npx"
-	// Windows npx is a cmd shim; clients using direct process spawning need cmd.
-	if platform == "windows" {
-		command = "cmd"
-		args = append([]string{"/d", "/c", "npx"}, args...)
-	}
-	return map[string]any{"command": command, "args": args}
-}
-
 func configureMCP(ctx context.Context, o options, w io.Writer) error {
+	if o.Client == "" && o.MCPCommand == "install" {
+		if o.ConfigPath != "" {
+			return fmt.Errorf("--config requires --client")
+		}
+		results := []json.RawMessage{}
+		for _, client := range history.Providers() {
+			if client == "openclaw" {
+				continue
+			}
+			one := o
+			one.Client = client
+			path, err := configTarget(one)
+			if err != nil {
+				continue
+			}
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			var output bytes.Buffer
+			if err := configureMCP(ctx, one, &output); err != nil {
+				return fmt.Errorf("%s: %w", client, err)
+			}
+			results = append(results, bytes.TrimSpace(output.Bytes()))
+		}
+		if len(results) == 0 {
+			return fmt.Errorf("no client configuration detected; use sa mcp install --client CLIENT")
+		}
+		return writeJSON(w, results)
+	}
 	if o.Client != "dsh" || o.ConfigPath != "" {
 		return configureOneMCP(ctx, o, w)
 	}

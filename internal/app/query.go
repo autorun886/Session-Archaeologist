@@ -1,11 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"runtime"
 	"strings"
 	"time"
@@ -15,8 +16,17 @@ import (
 )
 
 func run(ctx context.Context, args []string, w io.Writer) error {
-	if len(args) > 0 && args[0] == "setup" {
-		return runSetup(ctx, args[1:], os.Stdin, w)
+	jsonConfig := false
+	if len(args) > 1 && args[0] == "mcp" && (args[1] == "install" || args[1] == "uninstall") {
+		filtered := []string{}
+		for _, arg := range args {
+			if arg == "--json" {
+				jsonConfig = true
+			} else {
+				filtered = append(filtered, arg)
+			}
+		}
+		args = filtered
 	}
 	o, err := parse(args)
 	if err != nil {
@@ -31,7 +41,18 @@ func run(ctx context.Context, args []string, w io.Writer) error {
 	}
 	if o.Command == "mcp" {
 		if o.MCPCommand != "" {
-			return configureMCP(ctx, o, w)
+			if jsonConfig {
+				return configureMCP(ctx, o, w)
+			}
+			var output bytes.Buffer
+			if err := configureMCP(ctx, o, &output); err != nil {
+				return err
+			}
+			var result any
+			if err := json.Unmarshal(output.Bytes(), &result); err != nil {
+				return err
+			}
+			return printConfigSummary(w, result)
 		}
 		return runMCP(ctx, o)
 	}

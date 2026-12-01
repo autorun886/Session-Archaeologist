@@ -55,13 +55,13 @@
 | **按需加载，有界缓存** | 完整正文需要时才读，元数据缓存支持容量回收、过期及手动清理。 |
 | **安装即可运行** | npm 包内附带六个平台版本，无需安装 Go 或对应的 Agent CLI。 |
 
-## 安装：一条命令
+## 安装
 
 需要 **Node.js 20 或更新版本**，支持 **Windows、Linux、macOS 的 x64 / arm64**。
 
 ```sh
 npm install -g session-archaeologist
-npx -y session-archaeologist@latest setup
+sa mcp install
 ```
 
 ## 先用一次：查看一个旧会话

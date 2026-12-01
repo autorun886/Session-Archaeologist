@@ -17,6 +17,9 @@ import (
 
 func invokeJSON(t *testing.T, args ...string) map[string]any {
 	t.Helper()
+	if len(args) > 1 && args[0] == "mcp" {
+		args = append(args, "--json")
+	}
 	var out bytes.Buffer
 	if e := run(context.Background(), args, &out); e != nil {
 		t.Fatal(e)

@@ -55,13 +55,13 @@ The same pattern works for a design decision, a build fix, a deployment command 
 | **On-demand loading and bounded caching** | Read complete bodies when needed; reclaim metadata caches through capacity limits, expiry, and manual cleanup. |
 | **Ready to run after installation** | The npm package bundles six platform builds; no Go toolchain or original agent CLI is needed. |
 
-## Install with one command
+## Install
 
 Requires **Node.js 20 or later**. Supports **Windows, Linux, and macOS on x64 / arm64**.
 
 ```sh
 npm install -g session-archaeologist
-npx -y session-archaeologist@latest setup
+sa mcp install
 ```
 
 ## Try it: inspect an earlier session
