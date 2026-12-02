@@ -35,6 +35,9 @@ func cliArguments(o options) []string {
 	}
 	db, _ := filepath.Abs(o.DB)
 	a := []string{o.Command, "--db", db}
+	if o.Directory {
+		a = append(a, "--directory")
+	}
 	keys := make([]string, 0, len(o.ProviderHomes))
 	for p := range o.ProviderHomes {
 		keys = append(keys, p)

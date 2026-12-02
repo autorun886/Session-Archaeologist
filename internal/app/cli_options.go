@@ -76,6 +76,7 @@ Options (accepted before or after the command):
   --in all|input|output Search tool fields (default all); implies tool search
   --view VIEW           raw/input/output/search/input-text; message: raw/search
   --call-ids            Include call ID arrays in conversation (default counts)
+  --directory           Conversation: user-request directory with short previews
   --full-input          Include complete inputs in calls (default previews)
   --type TYPE           Message-type filter; 'tool' searches tool parts
   --path TEXT           Literal path filter on original record/input
@@ -112,6 +113,8 @@ Resume command strings select original records; this CLI never executes them.
 `
 
 type options struct {
+	Compact                                                                  bool
+	Directory                                                                bool
 	Version, DryRun, CheckMCP                                                bool
 	MCPCommand, Client, Scope, ConfigPath, Project, Provider, OpenCodeFormat string
 	Recent                                                                   int
@@ -240,6 +243,10 @@ func parse(args []string) (options, error) {
 			continue
 		}
 		key, val, inline := strings.Cut(a, "=")
+		if a == "--directory" {
+			o.Directory = true
+			continue
+		}
 		if !inline {
 			i++
 			if i >= len(args) {
@@ -288,6 +295,8 @@ func parse(args []string) (options, error) {
 			o.GeminiHome = val
 		case "--grok-home":
 			o.GrokHome = val
+		case "--directory":
+			o.Directory = true
 		case "--client":
 			o.Client = history.ProviderName(val)
 		case "--scope":

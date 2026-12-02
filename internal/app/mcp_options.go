@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var mcpBoolFields = strings.Fields("all regex case_sensitive call_ids full_input failed")
+var mcpBoolFields = strings.Fields("all regex case_sensitive call_ids full_input failed directory")
 var mcpIntFields = strings.Fields("offset limit start length before after budget item_start matches match_offset response_start recent")
 var mcpArrayFields = strings.Fields("sessions source manifest source_map provider_home")
 var mcpStringFields = strings.Fields("db codex_home claude_home cursor_home copilot_home gemini_home grok_home reply user call message query tool type path status in view at expect_hash response_hash item_hash provider project")
@@ -85,7 +85,7 @@ func mcpInputSchema(command string) map[string]any {
 	case "discover", "sessions":
 		allowed += " provider project query recent "
 	case "conversation":
-		allowed += " call_ids item_start item_hash "
+		allowed += " call_ids item_start item_hash directory "
 	case "calls":
 		allowed += " reply user all tool status failed path full_input "
 	case "result":

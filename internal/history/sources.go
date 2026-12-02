@@ -35,6 +35,10 @@ type Manifest struct {
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func NormalizeSelector(selector string) (string, error) {
+	fields := strings.Fields(strings.TrimSpace(selector))
+	if len(fields) == 3 && ((fields[0] == "codex" && fields[1] == "resume") || (fields[0] == "claude" && fields[1] == "--resume") || (fields[0] == "opencode" && fields[1] == "-s")) {
+		return NormalizeSelector(fields[0] + ":" + fields[2])
+	}
 	p, id, qualified := strings.Cut(selector, ":")
 	p = normalizeProvider(p)
 	if qualified && isExtendedProvider(p) {

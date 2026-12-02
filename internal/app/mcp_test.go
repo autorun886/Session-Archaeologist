@@ -115,6 +115,13 @@ func TestMCPWorkflow(t *testing.T) {
 		return data
 	}
 	call("sa_sessions", map[string]any{}, false)
+	directory := call("sa_conversation", map[string]any{"directory": true}, false)
+	for _, raw := range directory["items"].([]any) {
+		item := raw.(map[string]any)
+		if item["role"] != "user" || item["source"] != nil {
+			t.Fatalf("noncompact directory: %v", item)
+		}
+	}
 	discovered := call("sa_discover", map[string]any{"provider": "codex", "recent": 1}, false)
 	items := discovered["items"].([]any)
 	if len(items) != 1 {

@@ -251,6 +251,9 @@ func execute(ctx context.Context, o options, w io.Writer, manager *cache.Manager
 		items := []history.Entry{}
 		for _, s := range sessions {
 			for _, e := range s.Conversation {
+				if o.Directory && e.Role != "user" {
+					continue
+				}
 				if !o.CallIDs {
 					e.CallIDs = nil
 				}
@@ -266,6 +269,14 @@ func execute(ctx context.Context, o options, w io.Writer, manager *cache.Manager
 		}
 		if e := reader.HydrateEntries(p.Items, calls, o.CallIDs); e != nil {
 			return e
+		}
+		if o.Directory {
+			for i := range p.Items {
+				runes := []rune(p.Items[i].Text)
+				if len(runes) > 240 {
+					p.Items[i].Text = string(runes[:240]) + "…"
+				}
+			}
 		}
 		output = p
 	case "calls":

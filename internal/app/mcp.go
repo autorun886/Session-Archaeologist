@@ -17,7 +17,7 @@ const mcpInstructions = `Inspect original local histories from 18 coding agents,
 var mcpDescriptions = map[string]string{
 	"discover":     "Find local sessions without knowing IDs. Filter by provider, project path or title/query and recent count; returns selectors and original source paths for subsequent reads.",
 	"sessions":     "List selected sessions, providers, record counts and unassigned calls. Start here. Supply sessions or use startup defaults.",
-	"conversation": "Read direct user/assistant dialogue first, excluding tool payloads. Return stable reply/user IDs for subsequent calls queries.",
+	"conversation": "Read direct dialogue without tool payloads. directory=true lists user requests with 240-character previews and call counts; use their user IDs with sa_calls. calls_without_reply means no later reply attribution, not missing results. Source records remain available through sa_message.",
 	"calls":        "Inspect tool calls before reply or during user request; all=true includes unanswered calls. Inputs are previews unless full_input=true.",
 	"result":       "Read original tool call and linked results by call ID. view=output or input narrows evidence; raw preserves original records. Follow returned hash-checked continuation.",
 	"message":      "Read an original message record by message ID, including its original source location.",
@@ -81,6 +81,7 @@ func newMCPServer(base options) (*mcp.Server, error) {
 				o, e = parse(args)
 				if e == nil {
 					o.MCP = true
+					o.Compact = true
 					e = execute(ctx, o, &buf, manager)
 				}
 			}

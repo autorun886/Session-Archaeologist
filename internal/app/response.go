@@ -44,6 +44,17 @@ func cloneMap(m map[string]any) map[string]any {
 }
 
 func measured(m map[string]any) ([]byte, error) {
+	if _, ok := m["total_characters"]; ok {
+		value, found := m["text"].(string)
+		if !found {
+			value, found = m["raw_text"].(string)
+		}
+		if found {
+			read := len([]rune(value))
+			remaining := max(0, intValue(m["total_characters"])-intValue(m["start"])-read)
+			m["read_progress"] = map[string]any{"returned_characters": read, "remaining_characters": remaining, "end_reached": remaining == 0}
+		}
+	}
 	budget, _ := m["budget"].(map[string]any)
 	for i := 0; i < 5; i++ {
 		b, e := encodeJSON(m)
@@ -85,7 +96,29 @@ func writeResponse(w io.Writer, payload any, o options, sessions []history.Sessi
 		return errEvidenceChanged
 	}
 	m["schema_version"] = schemaVersion
-	if o.Command != "coverage" && o.Command != "cache" && o.Command != "discover" {
+	if o.Compact {
+		compactPayload(m, o.Command)
+		issues := map[string]int{}
+		for _, s := range sessions {
+			if !s.CoverageLoaded {
+				continue
+			}
+			c := s.Coverage.Summary
+			issues["related_sessions"] += c.UnselectedRelatedSessions
+			issues["truncated_results"] += c.TruncatedResults
+			issues["external_outputs"] += c.ExternalOutputs
+			issues["blob_references"] += c.BlobReferences
+		}
+		for k, v := range issues {
+			if v == 0 {
+				delete(issues, k)
+			}
+		}
+		if len(issues) > 0 {
+			m["source_limits"] = issues
+		}
+	}
+	if !o.Compact && o.Command != "coverage" && o.Command != "cache" && o.Command != "discover" {
 		linked, truncated, external, blobs := 0, 0, 0, 0
 		evaluated := len(sessions) > 0
 		for _, s := range sessions {

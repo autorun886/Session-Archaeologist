@@ -69,3 +69,8 @@
 `sa_cache_status`、`sa_cache_prune`、`sa_cache_clear` 接受空对象参数。清理仅处理本工具管理的缓存文件，保留原始会话。启动参数 `--cache off` 禁用查询缓存；缓存管理工具仍可显式清理目录。
 
 协议实现依赖 [官方 Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk)。服务只提供本地 stdio，不启动 HTTP 监听。
+# Compact navigation
+
+MCP conversation, call and search lists omit per-item source locations by default. Use `sa_message` or `sa_result` for original records and source locations; `sa_coverage` reports full source boundaries. Nonzero source limitations remain visible as `source_limits`.
+
+Use `sa_conversation` with `directory: true` for user-request previews and call counts before reading a long session. Resume commands such as `codex resume UUID` are accepted in `sessions`. `calls_without_reply` counts calls without a later reply attribution, not missing results. `execution_outcome: unknown` means a completed tool record has no known exit code. Text reads include `read_progress`; follow the returned continuation to read the remainder.
