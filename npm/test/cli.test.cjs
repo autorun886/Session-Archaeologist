@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const assert = require('node:assert/strict');
 const { spawn, spawnSync } = require('node:child_process');
@@ -81,7 +81,7 @@ test('stdio MCP survives the Node launcher and exits on EOF', { timeout: 15000 }
     assert.equal(init.result.serverInfo.name, 'session-archaeologist');
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const tools = await request(2, 'tools/list', {});
-    assert.equal(tools.result.tools.length, 15);
+    assert.equal(tools.result.tools.length, 16);
     const invalid = await request(3, 'tools/call', { name: 'sa_result', arguments: {} });
     assert.equal(invalid.result.isError, true);
     child.stdin.end();
@@ -91,3 +91,4 @@ test('stdio MCP survives the Node launcher and exits on EOF', { timeout: 15000 }
     if (child.exitCode === null) child.kill();
   }
 });
+
