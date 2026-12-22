@@ -97,7 +97,7 @@ func TestCompactCatalogueCacheAndLazyHydration(t *testing.T) {
 		t.Fatal("compact coverage lost attachments or selected relation")
 	}
 	r.Close()
-	key := cache.Key("catalogue-v1:"+store.path, "ses_a")
+	key := cache.Key("catalogue-v2:"+store.path, "ses_a")
 	stamp, e := sourceStamp(path)
 	if e != nil {
 		t.Fatal(e)

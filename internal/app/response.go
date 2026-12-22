@@ -297,6 +297,13 @@ func writeResponse(w io.Writer, payload any, o options, sessions []history.Sessi
 			}
 		}
 	}
+	if o.MCP {
+		// Keep the response structured even when one metadata record exceeds the budget.
+		next := o
+		next.Budget = max(32768, len([]rune(string(fullPayload)))*2+8192)
+		result := map[string]any{"schema_version": schemaVersion, "items": []any{}, "budget": map[string]any{"limit_characters": o.Budget, "used_characters": 0, "truncated": true}, "notice": "Record exceeds budget; follow continuation to read it as structured JSON.", "continuation": action(next, "retry with enough room for the complete record")}
+		return writeMeasured(w, result)
+	}
 	return responseFragment(w, fullPayload, o)
 }
 

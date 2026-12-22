@@ -185,7 +185,7 @@ func (r *Reader) Catalogue() ([]Session, error) {
 	sessions := []Session{}
 	hits := false
 	for _, meta := range r.headers {
-		key := cache.Key("catalogue-v1:"+r.store.path, meta.ID)
+		key := cache.Key("catalogue-v2:"+r.store.path, meta.ID)
 		var s Session
 		loaded := false
 		if r.cache != nil && r.stamp != "" {

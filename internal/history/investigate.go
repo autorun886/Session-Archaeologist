@@ -111,7 +111,9 @@ func Context(sessions []Session, at string, before, after int) (Window, error) {
 	return result, nil
 }
 
-func (c Call) Failed() bool { return c.Status == "error" || (c.ExitCode != nil && *c.ExitCode != 0) }
+func (c Call) Failed() bool {
+	return c.NestedToolErrors > 0 || c.Status == "error" || (c.ExitCode != nil && *c.ExitCode != 0)
+}
 
 type FileOperation struct {
 	Path      string `json:"path"`
@@ -135,6 +137,7 @@ type Overview struct {
 	Calls               int             `json:"calls"`
 	Tools               map[string]int  `json:"tools"`
 	ToolErrors          int             `json:"tool_errors"`
+	NestedToolErrors    int             `json:"nested_tool_errors,omitempty"`
 	NonzeroExits        int             `json:"nonzero_exits"`
 	TruncatedResults    int             `json:"truncated_results"`
 	Unanswered          int             `json:"unanswered_calls"`
@@ -197,6 +200,7 @@ func Overviews(sessions []Session, scope Scope) []Overview {
 				if c.UserID != user || !scope.Contains(c) {
 					continue
 				}
+				v.NestedToolErrors += c.NestedToolErrors
 				v.Calls++
 				v.Tools[c.Tool]++
 				if c.Status == "error" {

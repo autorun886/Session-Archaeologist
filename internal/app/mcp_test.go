@@ -85,7 +85,7 @@ func TestMCPWorkflow(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(list.Tools) != 15 {
+	if len(list.Tools) != 16 {
 		t.Fatalf("tool count %d", len(list.Tools))
 	}
 	call := func(name string, args any, wantError bool) map[string]any {

@@ -11,6 +11,9 @@ func compactPayload(m map[string]any, command string) {
 		if !ok {
 			continue
 		}
+		if item["message_id"] == item["id"] {
+			delete(item, "message_id")
+		}
 		delete(item, "source")
 		delete(item, "text_sources")
 		if count, ok := item["unanswered_call_count"]; ok {

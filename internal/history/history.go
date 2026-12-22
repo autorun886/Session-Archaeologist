@@ -61,26 +61,27 @@ type Entry struct {
 }
 
 type Call struct {
-	ID              string          `json:"id"`
-	SessionID       string          `json:"session_id"`
-	MessageID       string          `json:"message_id"`
-	NativeID        string          `json:"native_id,omitempty"`
-	ReplyID         string          `json:"reply_id,omitempty"`
-	UserID          string          `json:"user_id,omitempty"`
-	Tool            string          `json:"tool"`
-	Status          string          `json:"status"`
-	ExitCode        *int            `json:"exit_code,omitempty"`
-	ResultTruncated *bool           `json:"result_truncated,omitempty"`
-	Input           json.RawMessage `json:"input,omitempty"`
-	Source          Source          `json:"source"`
-	Raw             json.RawMessage `json:"-"`
-	InputPreview    string          `json:"stored_input_preview,omitempty"`
-	InputCharacters int             `json:"stored_input_characters,omitempty"`
-	StoredFiles     []FileOperation `json:"stored_files,omitempty"`
-	Inventory       json.RawMessage `json:"stored_inventory,omitempty"`
-	ResultSources   []Source        `json:"result_sources,omitempty"`
-	InputPointer    string          `json:"input_pointer,omitempty"`
-	Result          *ToolResult     `json:"-"`
+	ID               string          `json:"id"`
+	SessionID        string          `json:"session_id"`
+	MessageID        string          `json:"message_id"`
+	NativeID         string          `json:"native_id,omitempty"`
+	ReplyID          string          `json:"reply_id,omitempty"`
+	UserID           string          `json:"user_id,omitempty"`
+	Tool             string          `json:"tool"`
+	Status           string          `json:"status"`
+	NestedToolErrors int             `json:"nested_tool_errors,omitempty"`
+	ExitCode         *int            `json:"exit_code,omitempty"`
+	ResultTruncated  *bool           `json:"result_truncated,omitempty"`
+	Input            json.RawMessage `json:"input,omitempty"`
+	Source           Source          `json:"source"`
+	Raw              json.RawMessage `json:"-"`
+	InputPreview     string          `json:"stored_input_preview,omitempty"`
+	InputCharacters  int             `json:"stored_input_characters,omitempty"`
+	StoredFiles      []FileOperation `json:"stored_files,omitempty"`
+	Inventory        json.RawMessage `json:"stored_inventory,omitempty"`
+	ResultSources    []Source        `json:"result_sources,omitempty"`
+	InputPointer     string          `json:"input_pointer,omitempty"`
+	Result           *ToolResult     `json:"-"`
 }
 
 type Session struct {
@@ -247,6 +248,9 @@ type part struct {
 			Exit      *int  `json:"exit"`
 			ExitCode  *int  `json:"exitCode"`
 			Truncated *bool `json:"truncated"`
+			ToolCalls []struct {
+				Status string `json:"status"`
+			} `json:"toolCalls"`
 		} `json:"metadata"`
 	} `json:"state"`
 }
@@ -351,6 +355,11 @@ func (b *assembler) add(m Message, normalized []storedPart) error {
 				exit = p.State.Metadata.ExitCode
 			}
 			s.Calls = append(s.Calls, Call{ID: id, SessionID: s.ID, MessageID: m.ID, NativeID: native, UserID: b.userID, Tool: name, Status: p.State.Status, ExitCode: exit, ResultTruncated: p.State.Metadata.Truncated, Input: input, Source: source, Raw: sp.Raw})
+			for _, nested := range p.State.Metadata.ToolCalls {
+				if nested.Status == "error" || nested.Status == "failed" {
+					s.Calls[len(s.Calls)-1].NestedToolErrors++
+				}
+			}
 			ev.Tool = name
 			ev.Status = p.State.Status
 			ev.ExitCode = exit

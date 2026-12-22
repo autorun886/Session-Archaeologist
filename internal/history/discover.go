@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -18,12 +19,14 @@ import (
 
 // DiscoveredSession contains navigation metadata, never complete message bodies.
 type DiscoveredSession struct {
-	SessionID string `json:"session_id"`
-	Provider  string `json:"provider"`
-	Title     string `json:"title"`
-	Directory string `json:"directory,omitempty"`
-	File      string `json:"file,omitempty"`
-	Modified  int64  `json:"modified_ms"`
+	SessionID    string `json:"session_id"`
+	Provider     string `json:"provider"`
+	Title        string `json:"title"`
+	Directory    string `json:"directory,omitempty"`
+	File         string `json:"file,omitempty"`
+	Modified     int64  `json:"modified_ms"`
+	SizeBytes    *int64 `json:"size_bytes,omitempty"`
+	MessageCount *int64 `json:"message_count,omitempty"`
 }
 type DiscoveryWarning struct {
 	Provider string `json:"provider"`
@@ -45,12 +48,23 @@ func Discover(ctx context.Context, roots Roots, o DiscoveryOptions) ([]Discovere
 	warn := func(provider, path string, err error) {
 		warnings = append(warnings, DiscoveryWarning{provider, path, err.Error()})
 	}
+	recordedDirs := map[string]bool{}
 	accept := func(v DiscoveredSession) {
+		if o.Project != "" && v.Directory != "" {
+			recordedDirs[v.Directory] = true
+		}
 		if o.Project != "" && !withinProject(v.Directory, o.Project) {
 			return
 		}
 		if o.Query != "" && !strings.Contains(strings.ToLower(v.Title+" "+v.SessionID), strings.ToLower(o.Query)) {
 			return
+		}
+		// Files report physical source size, never the shared database size.
+		if v.File != "" {
+			if info, err := os.Stat(v.File); err == nil && info.Mode().IsRegular() {
+				size := info.Size()
+				v.SizeBytes = &size
+			}
 		}
 		items = append(items, v)
 	}
@@ -160,10 +174,44 @@ func Discover(ctx context.Context, roots Roots, o DiscoveryOptions) ([]Discovere
 		}
 		return items[i].File < items[j].File
 	})
+	if o.Project != "" && len(items) == 0 {
+		dirs := make([]string, 0, len(recordedDirs))
+		for dir := range recordedDirs {
+			dirs = append(dirs, dir)
+		}
+		sort.Strings(dirs)
+		detail := "No sessions matched the project/filter. Paths belong to the MCP server host; moved projects, WSL and containers may use different recorded directories."
+		if len(dirs) > 0 {
+			detail += " Recorded directory examples (not inferred matches): " + strings.Join(dirs[:min(5, len(dirs))], "; ")
+		}
+		warnings = append(warnings, DiscoveryWarning{Path: o.Project, Detail: detail})
+	}
 	if o.Recent > 0 && len(items) > o.Recent {
 		items = items[:o.Recent]
 	}
 	return items, warnings, nil
+}
+
+// Expand only known variables; leave unknown references intact instead of broadening a query.
+func expandProjectPath(s string) string {
+	s = os.Expand(s, func(key string) string {
+		if v, ok := os.LookupEnv(key); ok {
+			return v
+		}
+		return "${" + key + "}"
+	})
+	s = regexp.MustCompile(`%([^%]+)%`).ReplaceAllStringFunc(s, func(token string) string {
+		if v, ok := os.LookupEnv(strings.Trim(token, "%")); ok {
+			return v
+		}
+		return token
+	})
+	if s == "~" || strings.HasPrefix(s, "~/") || strings.HasPrefix(s, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil {
+			s = home + s[1:]
+		}
+	}
+	return s
 }
 
 func withinProject(directory, project string) bool {
@@ -171,16 +219,29 @@ func withinProject(directory, project string) bool {
 		return false
 	}
 	clean := func(s string) string {
+		s = expandProjectPath(s)
 		s = strings.ReplaceAll(s, "\\", "/")
-		if !strings.Contains(s, ":") {
-			if abs, e := filepath.Abs(s); e == nil {
-				s = filepath.ToSlash(abs)
+		// Keep foreign Windows paths independent of this machine's working directory.
+		foreignWindows := strings.Contains(s, ":") && runtime.GOOS != "windows"
+		if !foreignWindows {
+			if abs, err := filepath.Abs(s); err == nil {
+				s = abs
 			}
+			if resolved, err := filepath.EvalSymlinks(s); err == nil {
+				s = resolved
+			}
+			s = filepath.ToSlash(filepath.Clean(s))
 		}
 		if runtime.GOOS == "windows" || strings.Contains(s, ":") {
 			s = strings.ToLower(s)
 		}
 		return strings.TrimSuffix(s, "/")
+	}
+	// SameFile respects the actual filesystem's case rules, including macOS.
+	if d, err := os.Stat(expandProjectPath(directory)); err == nil {
+		if p, err := os.Stat(expandProjectPath(project)); err == nil && os.SameFile(d, p) {
+			return true
+		}
 	}
 	d, p := clean(directory), clean(project)
 	return d == p || strings.HasPrefix(d, p+"/")
@@ -214,7 +275,15 @@ func discoverOpenCode(ctx context.Context, path string) ([]DiscoveredSession, er
 	if e != nil {
 		return nil, e
 	}
-	rows, e := s.db.QueryContext(ctx, `SELECT id,coalesce(title,''),coalesce(directory,''),`+timeColumn+` FROM session_v2`)
+	countColumn := "NULL"
+	var hasMessages int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='session_message'").Scan(&hasMessages); err != nil {
+		return nil, err
+	}
+	if hasMessages > 0 {
+		countColumn = "(SELECT count(*) FROM session_message WHERE session_id=session_v2.id)"
+	}
+	rows, e := s.db.QueryContext(ctx, `SELECT id,coalesce(title,''),coalesce(directory,''),`+timeColumn+`,`+countColumn+` FROM session_v2`)
 	if e != nil {
 		return nil, e
 	}
@@ -222,7 +291,7 @@ func discoverOpenCode(ctx context.Context, path string) ([]DiscoveredSession, er
 	out := []DiscoveredSession{}
 	for rows.Next() {
 		v := DiscoveredSession{Provider: "opencode"}
-		if e = rows.Scan(&v.SessionID, &v.Title, &v.Directory, &v.Modified); e != nil {
+		if e = rows.Scan(&v.SessionID, &v.Title, &v.Directory, &v.Modified, &v.MessageCount); e != nil {
 			return nil, e
 		}
 		out = append(out, v)

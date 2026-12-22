@@ -68,6 +68,34 @@ func mcpInputSchema(command string) map[string]any {
 	for _, key := range mcpIntFields {
 		properties[key] = map[string]any{"type": "integer", "minimum": 0}
 	}
+	descriptions := map[string]string{
+		"reply":          "Assistant reply ID returned by sa_conversation; inspect calls before this reply.",
+		"user":           "User request ID returned by sa_conversation; inspect this request's calls.",
+		"all":            "Explicitly inspect all calls, including calls without a reply; use filters and bounded pages.",
+		"call":           "Call ID returned by sa_calls or sa_search.",
+		"message":        "Message ID returned by conversation, search or context.",
+		"at":             "Event, message or native call ID to read neighboring events around.",
+		"offset":         "Zero-based list position. Prefer copying returned continuation arguments.",
+		"start":          "Zero-based Unicode character position in text, not a list offset.",
+		"length":         "Maximum number of Unicode characters of text to read.",
+		"item_start":     "Conversation text continuation position; copy from continuation.",
+		"item_hash":      "Conversation text hash; copy from continuation.",
+		"response_start": "Legacy JSON fragment position; copy only from a returned continuation.",
+		"response_hash":  "Legacy response hash; copy only from a returned continuation.",
+		"expect_hash":    "Expected original text hash; copy from a returned read/continuation action.",
+		"failed":         "Include outer errors, nonzero exits and explicitly recorded nested tool errors.",
+		"full_input":     "Include complete call inputs; normally use sa_result view=input for a selected call.",
+		"directory":      "Return short user request previews and call counts for navigation.",
+		"query":          "Search text; literal and case-insensitive unless regex/case_sensitive is set.",
+		"in":             "Search call inputs, outputs, or both; omitted searches messages unless tool filters are supplied.",
+		"type":           "Use tool to search tool calls instead of messages.",
+		"tool":           "Filter by recorded tool name.",
+		"status":         "Filter outer recorded status; use failed=true to also include nested failures.",
+		"view":           "Select original raw records, input, output, input-text, or search matches.",
+	}
+	for key, description := range descriptions {
+		properties[key].(map[string]any)["description"] = description
+	}
 	properties["sessions"].(map[string]any)["description"] = "Ordered session selectors or full resume commands; omitted uses server defaults. Example: [\"codex resume UUID\",\"claude --resume UUID\",\"opencode -s ses_ID\"]."
 	properties["source_map"].(map[string]any)["description"] = "Explicit native source overrides: provider:UUID=absolute-path. Returned continuations preserve resolved files."
 	properties["budget"].(map[string]any)["description"] = "JSON character budget, default 16000; 0 unlimited; positive values at least 2048."
@@ -111,6 +139,8 @@ func mcpInputSchema(command string) map[string]any {
 	}
 	schema := map[string]any{"type": "object", "properties": properties, "additionalProperties": false}
 	switch command {
+	case "calls":
+		schema["anyOf"] = []any{map[string]any{"required": []string{"reply"}, "properties": map[string]any{"reply": map[string]any{"minLength": 1}}}, map[string]any{"required": []string{"user"}, "properties": map[string]any{"user": map[string]any{"minLength": 1}}}, map[string]any{"required": []string{"all"}, "properties": map[string]any{"all": map[string]any{"const": true}}}}
 	case "result":
 		schema["required"] = []string{"call"}
 	case "message":

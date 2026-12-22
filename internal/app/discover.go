@@ -38,7 +38,7 @@ func discoverSessions(ctx context.Context, o options, w io.Writer) error {
 		rows = append(rows, row{v, action(n, "read this session's direct conversation")})
 	}
 	p := paginate(rows, o.Offset, o.Limit)
-	payload := map[string]any{"items": p.Items, "total": p.Total, "offset": p.Offset, "next_offset": p.Next, "warnings": warnings, "order": "modified_desc", "title_note": "Native titles may be previews from the first 64 KiB; query searches these previews and IDs."}
+	payload := map[string]any{"items": p.Items, "total": p.Total, "offset": p.Offset, "next_offset": p.Next, "warnings": warnings, "order": "modified_desc", "title_note": "Titles are native titles or bounded previews, not generated summaries. size_bytes is the physical source file size (may include other sessions); message_count is available for OpenCode. Missing size fields mean unavailable, not zero. Query searches titles/previews and IDs."}
 	o.Command = "discover"
 	return writeResponse(w, payload, o, nil)
 }

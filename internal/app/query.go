@@ -101,6 +101,9 @@ func execute(ctx context.Context, o options, w io.Writer, manager *cache.Manager
 	}
 
 	if o.Command == "calls" && o.Reply == "" && o.User == "" && !o.All {
+		if o.MCP {
+			return errors.New("sa_calls requires reply, user, or all:true; read sa_conversation for IDs, or retry with all:true and a bounded limit")
+		}
 		return errors.New("calls requires --reply ENTRY_ID, --user USER_ID or --all")
 	}
 	if o.Command == "result" && o.Call == "" {
